@@ -336,3 +336,12 @@ function start() { route = parse(); render(); watch(); document.fonts?.ready.the
 try { await open(); user() ? start() : gate(); }
 catch (e) { console.error(e); $('app').innerHTML = '<div class="book gate"><div class="page"><h1>Chưa mở được sổ</h1><p>Trình duyệt này không cho lưu dữ liệu trên máy. Thử tắt chế độ duyệt riêng tư rồi tải lại trang.</p></div></div>'; }
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js');
+// Chuyển ngày không tải lại trang, nên tab mở sẵn sẽ chạy mãi bản cũ. Quay lại tab thì so dấu file trên máy chủ, khác thì tải lại, trừ khi đang gõ dở.
+// HEAD không qua sw.js nên luôn hỏi thẳng máy chủ. shortcut: mở lúc sóng yếu có thể đang chạy bản đã lưu mà không biết, tải lại trang là hết.
+const stamp = () => Promise.all(['./', 'style.css', 'app.js', 'store.js', 'editor.js', 'icons.js', 'vendor.js'].map(async f => { const r = await fetch(f, { method: 'HEAD', cache: 'no-store' }); if (!r.ok) throw r; return r.headers.get('etag'); })).then(String).catch(() => '');
+const born = await stamp();
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !born) return;
+  const now = await stamp();
+  if (now && now !== born && !typing(document.activeElement) && !document.querySelector('dialog[open]')) location.reload();
+});

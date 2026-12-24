@@ -8,7 +8,7 @@ const need = createRequire(new URL('../tools/', import.meta.url)), pg = need('pg
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../', import.meta.url).pathname, base = process.env.PG || 'postgres://postgres@localhost:5499/', SHOTS = process.env.SHOTS;
 const ME = 'tata@example.com';
-let db, web, browser, url;
+let db, web, browser, url, build = 'a';
 
 before(async () => {
   const admin = new pg.Client(base + 'postgres'); await admin.connect();
@@ -17,7 +17,7 @@ before(async () => {
   for (const f of ['tests/setup.sql', ...fs.readdirSync(root + 'supabase/migrations').sort().map(f => 'supabase/migrations/' + f)]) await db.query(fs.readFileSync(root + f, 'utf8'));
   await db.query('insert into private.owner (email) values ($1)', [ME]);
   const headers = JSON.parse(fs.readFileSync(root + 'vercel.json')).headers[0].headers, type = { js: 'text/javascript', css: 'text/css', html: 'text/html', woff2: 'font/woff2', png: 'image/png' };
-  web = http.createServer((q, r) => { const f = root + (q.url === '/' ? 'index.html' : q.url.slice(1).split('?')[0]); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } for (const h of headers) r.setHeader(h.key, h.value); r.setHeader('content-type', type[f.split('.').pop()] || 'application/json'); r.end(fs.readFileSync(f)); }).listen(0);
+  web = http.createServer((q, r) => { const f = root + (q.url === '/' ? 'index.html' : q.url.slice(1).split('?')[0]); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } for (const h of headers) r.setHeader(h.key, h.value); r.setHeader('etag', build); r.setHeader('content-type', type[f.split('.').pop()] || 'application/json'); r.end(fs.readFileSync(f)); }).listen(0);
   url = `http://localhost:${web.address().port}/`;
   browser = await chromium.launch();
 });
@@ -177,6 +177,17 @@ test('kiến thức, mẹo: ghi từ hộp Thêm vào Thư viện, đồng bộ 
   await p.click('.line:has-text("Luộc trứng 7 phút")'); await p.waitForSelector('.ProseMirror'); assert.match(await p.textContent('.ProseMirror'), /ngâm nước đá.*Nguồn: https:\/\/example.com\/a/s); assert.match(await p.inputValue('.tags'), /kiến thức/);
   await d.sync(); const b = await device({ viewport: { width: 390, height: 844 } }); await b.login(); await b.p.waitForSelector('.weight'); await go(b, '#/thu-vien'); assert.match(await b.p.textContent('#view'), /Kiến thức, mẹo.*Luộc trứng/s); await b.shot('tip-phone');
   assert.deepEqual([...d.errors, ...b.errors], []); await d.c.close(); await b.c.close();
+});
+
+test('quay lại tab: có bản mới thì tải lại, đang gõ dở hay mất mạng thì để yên', async () => {
+  const d = await device(), p = d.p; await d.login(); await p.waitForSelector('.weight'); await go(d, '#/ngay/2020-01-02'); await p.waitForLoadState('networkidle');
+  const back = async () => { await p.evaluate(() => { window.old = true; document.dispatchEvent(new Event('visibilitychange')); }); await p.waitForTimeout(600); return p.evaluate(() => !window.old); };
+  assert.equal(await back(), false);
+  build = 'b'; await p.click('.weight .act'); await p.fill('dialog [name=v]', '52'); assert.equal(await back(), false); assert.equal(await p.inputValue('dialog [name=v]'), '52');
+  await p.click('dialog [type=submit]'); await p.focus('textarea[data-body]'); assert.equal(await back(), false);
+  await p.evaluate(() => document.activeElement.blur()); await d.c.setOffline(true); assert.equal(await back(), false); await d.c.setOffline(false);
+  assert.equal(await back(), true); await p.waitForSelector('#wout'); assert.equal(await p.textContent('#wout'), '52,0'); await p.waitForLoadState('networkidle'); assert.equal(await back(), false);
+  assert.deepEqual(d.errors, []); await d.c.close();
 });
 
 test('mở được khi mất hẳn mạng', async () => {
