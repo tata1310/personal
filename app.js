@@ -36,6 +36,9 @@ const IC = { v: { track: 'analytics-graph-line-triple', lib: 'book-library-shelf
 const FACE = ['dizzy', 'blush', 'smile-2', 'thrilled', 'shine-big-eyes'], FEEL = ['Cạn pin', 'Hơi đuối', 'Ổn', 'Vui khỏe', 'Tràn năng lượng'];
 const PICK = { 'v:book-flip-page': 'Sách mở', 'v:edit-pen-write-paper': 'Viết bài', 'v:walking-symbol': 'Đi bộ', 'v:light-mode-night-architecture': 'Nhà lúc đêm', 'v:headphones-1': 'Tai nghe', 'v:modern-music-bass-guitar': 'Đàn', 'v:design-tool-pen-pencil-brush': 'Bút cọ', 'v:vintage-camera-polaroid': 'Máy ảnh', 'v:business-metaphor-lucky-cat': 'Mèo may mắn', 'v:human-resources-employee-crown-woman': 'Vương miện', 'v:newspaper-read-man': 'Đọc báo', 'v:water-fountain-drink': 'Uống nước', 'v:time-stopwatch': 'Đồng hồ', 'v:smiley-thrilled': 'Mặt cười',
   'm:book-1': 'Quyển sách', 'm:pencil-square': 'Bút chì', 'm:pet-paw': 'Dấu chân', 'm:moon-stars': 'Trăng sao', 'm:coffee-mug': 'Cốc nóng', 'm:dumbell': 'Tạ', 'm:bicycle-bike': 'Xe đạp', 'm:lipstick': 'Son', 'm:potted-flower': 'Chậu hoa', 'm:paint-palette': 'Bảng màu', 'm:dog-1': 'Cún', 'm:cake-slice': 'Bánh ngọt', 'm:candle': 'Nến', 'm:water-melon': 'Dưa hấu', 'm:music-note-2': 'Nốt nhạc', 'm:leaf-protect': 'Chiếc lá' };
+// Đồ uống trong ngày: mỗi lần chạm là một dòng riêng, hai máy cùng ghi thì cộng dồn.
+const DRINKS = { water: ['Nước lọc'], matcha: ['Matcha'], milktea: ['Trà sữa'], fruittea: ['Trà trái cây'], soda: ['Nước ngọt'], alcohol: ['Có cồn'] };
+const ENOUGH = 8;   // ly 250 ml
 const svg = k => `<svg class="ic" viewBox="0 0 ${k[0] === 'v' ? '24 24' : '48 48'}" aria-hidden="true">${ICONS[k]}</svg>`;
 const ic = n => svg(style('icon') + ':' + IC[style('icon')][n]);
 const face = n => svg('v:smiley-' + FACE[n - 1]);
@@ -49,6 +52,8 @@ const within = (r, a, b) => r.day >= a && r.day <= b;
 const pos = id => Math.max(0, list('progress').reduce((n, r) => r.data.item === id ? n + r.data.n : n, 0));
 const sumStudy = (a, b) => list('study').filter(r => within(r, a, b)).reduce((n, r) => n + r.data.v, 0);
 const sumRead = (kind, a, b) => list('progress').filter(r => r.data.item.startsWith(kind) && within(r, a, b)).reduce((n, r) => n + r.data.n, 0);
+const drunk = (k, a, b = a) => list('progress').filter(r => r.data.item === 'drink:' + k && within(r, a, b)).reduce((n, r) => n + r.data.n, 0);
+const wetDays = (a, b) => { const n = {}; for (const r of list('progress')) if (r.data.item === 'drink:water' && within(r, a, b)) n[r.day] = (n[r.day] || 0) + r.data.n; return Object.values(n).filter(x => x >= ENOUGH).length; };
 const library = () => [...list('book'), ...list('course')].sort((a, b) => a.data.title.localeCompare(b.data.title, 'vi'));
 const notes = () => list('note').filter(n => n.data.title || n.data.body).sort((a, b) => (b.data.at || '') < (a.data.at || '') ? -1 : 1);
 const noteTitle = n => n.data.title || (n.day ? `Ngày ${dm(n.day)}/${n.day.slice(0, 4)}` : 'Chưa đặt tên');
@@ -91,12 +96,23 @@ function studyRow(s) {
   return `<div class="lib"><div class="row"><div>${ic('hours')}<div><span>Giờ học</span><br><span class="quiet">${m ? hours(m) : 'chưa ghi'}</span></div></div><span class="two"><button class="act" data-do="study" data-n="-15" aria-label="Bớt 15 phút" ${m ? off : 'disabled'}>−</button><button class="act" data-do="study" data-n="15" ${off}>+15 phút</button></span></div></div>`;
 }
 
+function drinkBox(s) {
+  const n = drunk('water', s), off = s > today() ? 'disabled' : '';
+  return `<div><div class="row"><h2>Hôm nay uống gì</h2><span class="quiet">${n}/${ENOUGH} ly nước${n >= ENOUGH ? ', đủ rồi' : ''}</span></div>${bar(n / ENOUGH * 100)}<div class="drinks">${Object.entries(DRINKS).map(([k, [t]]) => { const c = drunk(k, s); return `<div><button data-do="drink" data-k="${k}" class="${c ? 'on' : ''}" ${off} aria-label="Thêm 1 ${t}, đã uống ${c}">${svg('v:drink-' + k)}<span>${t}</span></button>${c ? `<button class="less" data-do="drink" data-k="${k}" data-n="-1" aria-label="Bớt 1 ${t}">${c} <span aria-hidden="true">−</span></button>` : ''}</div>`; }).join('')}</div></div>`;
+}
+// Lượt đánh dấu Claude ghi cho ngày này, bỏ được bằng một chạm.
+function claudeNotes(s) {
+  const l = [...list('check'), ...list('progress')].filter(r => r.source === 'claude' && r.day === s);
+  const what = r => { const d = r.data, x = get(d.item); return r.kind === 'check' ? get(d.habit)?.data.name : d.item.startsWith('drink:') ? `${d.n} ${DRINKS[d.item.slice(6)]?.[0]}` : x && `${x.data.title}, ${d.n} ${unitOf(x)}`; };
+  return l.map(r => what(r) && `<div class="slip row"><span>Claude ghi: ${esc(what(r))}</span><button data-do="undo" data-id="${r.id}" aria-label="Hoàn tác ${esc(what(r))}">Hoàn tác</button></div>`).filter(Boolean).join('');
+}
+
 /* ---------- Bảy trang ---------- */
 const V = {
   ngay() {
     const s = day(), e = metric('energy', s) || 0, doing = library().filter(b => b.data.state === 'doing');
     return spread(`<header><b>${num(s)}</b><div><h1>${DOW[dow(s)]}</h1><span class="quiet">${monthName(s)}, ${s.slice(0, 4)}</span></div>${arrows('#/ngay/' + add(s, -7), '#/ngay/' + add(s, 7), 'Tuần')}</header>${s === today() ? '' : `<a class="act back" href="#/ngay/${today()}">Về hôm nay</a>`}
-${habitTable(week(s), s)}${weightBox(s)}
+${claudeNotes(s)}${habitTable(week(s), s)}${drinkBox(s)}${weightBox(s)}
 <div><h2>Đang học, đang đọc</h2>${doing.map(b => libRow(b, s <= today())).join('')}${studyRow(s)}<button class="act" data-do="item" data-id="">Thêm sách hoặc khóa học</button></div>`,
     `<div class="row"><h2 id="elabel">Năng lượng</h2><div class="energy" role="group" aria-labelledby="elabel">${[1, 2, 3, 4, 5].map(n => `<button data-do="energy" data-n="${n}" class="${n === e ? 'on' : ''}" aria-pressed="${n === e}" aria-label="${FEEL[n - 1]}" title="${FEEL[n - 1]}" ${s > today() ? 'disabled' : ''}>${face(n)}</button>`).join('')}</div></div>
 <div><h2>Nhật ký</h2>${area('diary:' + s, 'Nhật ký', 'Hôm nay thế nào?', 320)}</div>
@@ -114,7 +130,7 @@ ${habitTable(ds)}<div><h2>Kế hoạch tuần</h2>${area('plan:' + a, 'Kế ho�
     const m = month(), ds = monthDays(m), pad = (dow(ds[0]) + 6) % 7, a = ds[0], b = ds.at(-1);
     return spread(`<header><b>${+m.slice(5)}</b><div><h1>${monthName(m)}</h1><span class="quiet">${m.slice(0, 4)}</span></div>${arrows('#/thang/' + addMonth(m, -1), '#/thang/' + addMonth(m, 1), 'Tháng')}</header>
 <div class="cal"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>${'<i></i>'.repeat(pad)}${ds.map(s => { const e = metric('energy', s), d = get('diary:' + s)?.data.body; return `<a href="#/ngay/${s}" class="${s === today() ? 'now' : ''}" aria-label="${DOW[dow(s)]} ${dm(s)}${d ? ', có nhật ký' : ''}${e ? ', ' + FEEL[e - 1] : ''}"><b>${num(s)}</b>${e ? face(e) : ''}${d ? '<u></u>' : ''}</a>`; }).join('')}</div><p class="quiet">Chấm màu là ngày có nhật ký.</p>`,
-    `${goals(m, 'Mục tiêu tháng')}<div><h2>Cả tháng</h2><dl><dt>Giờ học</dt><dd>${hours(sumStudy(a, b))}</dd><dt>Trang sách</dt><dd>${vnum(sumRead('book', a, b))}</dd><dt>Bài học</dt><dd>${vnum(sumRead('course', a, b))}</dd>${habits().map(h => `<dt>${esc(h.data.name)}</dt><dd>${ds.filter(s => done(h.id, s)).length} lần</dd>`).join('')}</dl></div>`, 'Lịch tháng', 'Mục tiêu tháng');
+    `${goals(m, 'Mục tiêu tháng')}<div><h2>Cả tháng</h2><dl><dt>Giờ học</dt><dd>${hours(sumStudy(a, b))}</dd><dt>Trang sách</dt><dd>${vnum(sumRead('book', a, b))}</dd><dt>Bài học</dt><dd>${vnum(sumRead('course', a, b))}</dd><dt>Ngày uống đủ nước</dt><dd>${vnum(wetDays(a, b))}</dd>${Object.entries(DRINKS).filter(([k]) => k !== 'water' && drunk(k, a, b)).map(([k, [t]]) => `<dt>${t}</dt><dd>${vnum(drunk(k, a, b))} ly</dd>`).join('')}${habits().map(h => `<dt>${esc(h.data.name)}</dt><dd>${ds.filter(s => done(h.id, s)).length} lần</dd>`).join('')}</dl></div>`, 'Lịch tháng', 'Mục tiêu tháng');
   },
   nam() {
     const y = /^\d{4}/.test(route.a) ? route.a.slice(0, 4) : today().slice(0, 4), n = {};
@@ -159,7 +175,8 @@ function span(p) {
 }
 function goalRow(g) {
   const d = g.data, x = d.link && get(d.link); let t = '', p = null;
-  if (x?.kind === 'habit') { const [a, b] = span(d.period), n = list('check').filter(r => r.data.habit === x.id && within(r, a, b)).length; t = `${x.data.name}: ${n}/${d.target} lần`; p = n / d.target * 100; }
+  if (d.link === 'drink:water') { const n = wetDays(...span(d.period)); t = `Đủ nước: ${n}/${d.target} ngày`; p = n / d.target * 100; }
+  else if (x?.kind === 'habit') { const [a, b] = span(d.period), n = list('check').filter(r => r.data.habit === x.id && within(r, a, b)).length; t = `${x.data.name}: ${n}/${d.target} lần`; p = n / d.target * 100; }
   else if (x) { t = `${x.data.title}: ${unitOf(x)} ${pos(x.id)}/${x.data.total}`; p = pos(x.id) / x.data.total * 100; }
   return `<div class="goal"><div class="task"><input type="checkbox" id="${g.id}" data-goal="${g.id}" ${d.done ? 'checked' : ''} aria-label="Đã đạt: ${esc(d.title)}"><button data-do="goal" data-id="${g.id}" aria-label="Sửa mục tiêu ${esc(d.title)}"><span>${esc(d.title)}</span>${t ? `<small class="quiet">${esc(t)}</small>` : ''}</button></div>${p == null ? '' : bar(p)}</div>`;
 }
@@ -234,6 +251,8 @@ const DO = {
   noweight() { remove('weight:' + day()); $('dlg').close(); render(); },
   energy({ n }) { const s = day(), id = 'energy:' + s; metric('energy', s) === +n ? remove(id) : put(id, { v: +n }, { day: s }); render(); },
   study({ n }) { const s = day(), v = Math.min(1440, Math.max(0, (metric('study', s) || 0) + +n)); v ? put('study:' + s, { v }, { day: s }) : remove('study:' + s); render(); },
+  drink({ k, n = 1 }) { const s = day(); if (+n < 0) { const r = list('progress').filter(r => r.day === s && r.data.item === 'drink:' + k).pop(); r.data.n > 1 ? put(r.id, { n: r.data.n - 1 }) : remove(r.id); } else put('progress:' + uid(), { item: 'drink:' + k, n: 1 }, { day: s }); render(); },
+  undo({ id }) { remove(id); render(); say('Đã bỏ phần Claude ghi.'); },
   step({ id }) { move(id, pos(id) + (id.startsWith('book') ? 10 : 1)); },
   pos({ id }) { const b = get(id); dialog(b.data.title, field('n', `Đang ở ${unitOf(b)} mấy?`, pos(id), `type="number" inputmode="numeric" min="0" max="${b.data.total}" required`), f => { const n = Math.round(+f.n); if (!(n >= 0 && n <= b.data.total)) return `Nhập số từ 0 đến ${b.data.total}.`; move(id, n); }); },
   item({ id }) {
@@ -244,8 +263,8 @@ const DO = {
   state({ id, v }) { put(id, { state: v }); render(); },
   goal({ id, p }) {
     const g = get(id)?.data || { title: '', period: p, link: '', target: 12 }, y = g.period.slice(0, 4);
-    dialog(id ? 'Sửa mục tiêu' : 'Mục tiêu mới', `${field('title', 'Mục tiêu', g.title, 'required maxlength="300" autocomplete="off"')}${choice('period', 'Cho', [[y, 'Cả năm ' + y], ...[1, 2, 3, 4].map(q => [`${y}-Q${q}`, 'Quý ' + q]), ...Array.from({ length: 12 }, (_, i) => [`${y}-${String(i + 1).padStart(2, '0')}`, 'Tháng ' + (i + 1)])], g.period)}${choice('link', 'Gắn với', [['', 'Không gắn, tự đánh dấu khi đạt'], ...habits().map(h => [h.id, h.data.name]), ...library().map(b => [b.id, b.data.title])], g.link)}${field('target', 'Số lần cần làm (nếu gắn với thói quen)', g.target, 'type="number" inputmode="numeric" min="1" max="1000"')}${id ? `<button class="act" type="button" data-do="trash" data-id="${id}">Xóa mục tiêu</button>` : ''}`,
-      f => { if (!f.title.trim()) return 'Nhập mục tiêu.'; if (f.link.startsWith('habit') && !(+f.target >= 1)) return 'Nhập số lần cần làm.'; put(id || 'goal:' + uid(), { title: f.title.trim(), period: f.period, link: f.link, target: Math.round(+f.target) || 1, order: g.order ?? Date.now() }); });
+    dialog(id ? 'Sửa mục tiêu' : 'Mục tiêu mới', `${field('title', 'Mục tiêu', g.title, 'required maxlength="300" autocomplete="off"')}${choice('period', 'Cho', [[y, 'Cả năm ' + y], ...[1, 2, 3, 4].map(q => [`${y}-Q${q}`, 'Quý ' + q]), ...Array.from({ length: 12 }, (_, i) => [`${y}-${String(i + 1).padStart(2, '0')}`, 'Tháng ' + (i + 1)])], g.period)}${choice('link', 'Gắn với', [['', 'Không gắn, tự đánh dấu khi đạt'], ...habits().map(h => [h.id, h.data.name]), ...library().map(b => [b.id, b.data.title]), ['drink:water', 'Ngày uống đủ nước']], g.link)}${field('target', 'Số lần hoặc số ngày cần đạt', g.target, 'type="number" inputmode="numeric" min="1" max="1000"')}${id ? `<button class="act" type="button" data-do="trash" data-id="${id}">Xóa mục tiêu</button>` : ''}`,
+      f => { if (!f.title.trim()) return 'Nhập mục tiêu.'; if (/^(habit|drink)/.test(f.link) && !(+f.target >= 1)) return 'Nhập số lần cần làm.'; put(id || 'goal:' + uid(), { title: f.title.trim(), period: f.period, link: f.link, target: Math.round(+f.target) || 1, order: g.order ?? Date.now() }); });
   },
   review({ id }) { const fin = get(id).status === 'final'; put(id, {}, { status: fin ? 'draft' : 'final' }); render(); },
   note: () => newNote(''),

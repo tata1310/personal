@@ -82,6 +82,8 @@ footer a{color:inherit}
 .wout{font-size:56px;line-height:1;font-weight:300}.wout.old{color:var(--quiet)}#unit{white-space:nowrap}
 #trend polyline,.chart polyline{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 a.act{display:inline-flex;align-items:center;text-decoration:none}.back{margin:-24px 0 -24px;width:max-content}.start{align-self:flex-start}
+.slip{background:var(--tint);padding:0 14px;min-height:48px;font-size:14px;margin:-26px 0}.slip+.slip{margin-top:6px}.slip button{min-height:48px;color:var(--accent);font-weight:500}
+.drinks{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:14px}.drinks>div{display:flex;flex-direction:column;align-items:center}.drinks button{min-height:44px;width:100%;font-size:13px;line-height:1.25;color:var(--quiet)}.drinks button:not(.less){display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;min-height:72px}.drinks .ic{width:30px;height:30px;opacity:.55}.drinks .on .ic{opacity:1}.drinks .on,.drinks .less{color:var(--ink)}.drinks .less{font:400 21px/1 var(--show)}.drinks button:disabled{opacity:.5;cursor:default}
 .two{display:flex;gap:18px;align-items:center}.wrap{flex-wrap:wrap}.grow{flex:1}
 .lib{padding:12px 0 0}.lib .row>div{display:flex;gap:14px;align-items:center;line-height:1.35}.lib .ic{width:30px;height:30px}.lib a{color:inherit;text-decoration:none}.lib a:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
 .lib button.quiet{padding:4px 0;margin:-2px 0 -4px;text-decoration:underline dotted var(--quiet);text-underline-offset:4px}

@@ -144,6 +144,19 @@ test('tuần, mục tiêu, note, xóa và hoàn tác, tải dữ liệu, đăng 
   assert.deepEqual(d.errors, []); await d.c.close();
 });
 
+test('đồ uống: chạm để thêm, bớt được, hai máy cộng dồn; phần Claude ghi hoàn tác được', async () => {
+  const [a, b] = [await device(), await device()]; for (const d of [a, b]) { await d.login(); await d.p.waitForSelector('.drinks'); }
+  a.online = b.online = false; const tap = (d, k) => d.p.click(`[data-do=drink][data-k=${k}]:not(.less)`);
+  for (let i = 0; i < 5; i++) await tap(a, 'water'); for (let i = 0; i < 4; i++) await tap(b, 'water'); await tap(b, 'matcha'); await b.p.click('.less[data-k=matcha]'); assert.equal(await b.p.locator('.less[data-k=matcha]').count(), 0);
+  a.online = b.online = true; await a.sync(); await b.sync(); await a.sync();
+  for (const d of [a, b]) assert.match(await d.p.textContent('.drinks'), /Nước lọc9 −/);
+  const s = await a.p.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format());
+  await call(own, 0, [row('goal:nuoc', { title: 'Uống đủ nước', period: s.slice(0, 7), link: 'drink:water', target: 31, order: 9 }), row('progress:c1', { item: 'drink:soda', n: 2 }, { day: s, source: 'claude' })]);
+  await a.sync(); await a.p.waitForSelector('.slip:has-text("Claude ghi: 2 Nước ngọt")'); await a.p.click('.slip button'); assert.equal(await a.p.locator('.slip').count(), 0); await a.sync(); await b.sync(); assert.equal(await b.p.locator('.less[data-k=soda]').count(), 0);
+  await go(a, '#/thang'); assert.match(await a.p.textContent('#view'), /Đủ nước: 1\/31 ngày/);
+  assert.deepEqual([...a.errors, ...b.errors], []); await a.c.close(); await b.c.close();
+});
+
 test('mở được khi mất hẳn mạng', async () => {
   const d = await device(); await d.login(); await d.p.waitForSelector('.energy'); await d.p.evaluate(() => navigator.serviceWorker.ready); await d.p.waitForTimeout(300);
   d.online = false; await d.c.setOffline(true); await d.p.reload(); await d.p.waitForSelector('.energy');
