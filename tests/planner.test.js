@@ -93,11 +93,11 @@ test('ghi một ngày lúc mất mạng trên điện thoại, mở Mac thấy �
   await a.p.fill('dialog [name=name]', 'Uống nước <b>'); await a.p.selectOption('dialog [name=goal]', '7'); await a.p.click('dialog .grid label >> nth=11'); await a.p.click('dialog [type=submit]');
   await a.p.click('.cell.sel >> nth=0'); assert.equal(await a.p.getAttribute('.cell.sel >> nth=0', 'aria-pressed'), 'true');
   await a.p.click('.cell.sel >> nth=1'); await a.p.click('.cell.sel >> nth=1');
-  await a.p.click('[data-do=weight]'); await a.p.fill('dialog [name=v]', '52,6'); await a.p.click('dialog [type=submit]'); assert.equal(await a.p.textContent('#wout'), '52,6');
-  await a.p.click('[data-do=energy] >> nth=3'); await a.p.click('[data-do=study][data-n="15"]'); await a.p.click('[data-do=study][data-n="15"]');
+  await a.p.click('[data-do=leaf][data-n="1"]'); assert.equal(await a.p.isVisible('.led'), false); await a.p.click('[data-do=weight]'); await a.p.fill('dialog [name=v]', '52,6'); await a.p.click('dialog [type=submit]'); assert.equal(await a.p.textContent('#wout'), '52,6');
+  await a.p.click('[data-do=energy] >> nth=3'); await a.p.click('[data-do=leaf][data-n="0"]'); await a.p.click('[data-do=study][data-n="15"]'); await a.p.click('[data-do=study][data-n="15"]');
   await a.p.click('[data-do=item]'); await a.p.fill('dialog [name=title]', 'Atomic Habits'); await a.p.fill('dialog [name=total]', '320'); await a.p.click('dialog [type=submit]');
   await a.p.click('[data-do=step]'); await a.p.click('[data-do=pos]'); await a.p.fill('dialog [name=n]', '142'); await a.p.click('dialog [type=submit]');
-  await a.p.fill('[data-body^=diary]', 'Ngày vui\nthật');
+  await a.p.click('[data-do=leaf][data-n="1"]'); await a.p.fill('[data-body^=diary]', 'Ngày vui\nthật');
   await a.p.click('.tiptap'); await a.p.keyboard.type('/viec'); await a.p.waitForSelector('.menu'); await a.p.keyboard.press('Enter'); await a.p.keyboard.type('thử ghi [[Atom'); await a.p.waitForSelector('.menu'); await a.p.keyboard.press('Enter');
   assert.ok(await a.pending() > 5); await a.p.waitForTimeout(300); await a.p.reload({ waitUntil: 'load' }).catch(() => {}); await a.p.waitForSelector('.led');
   assert.equal(await a.p.inputValue('[data-body^=diary]'), 'Ngày vui\nthật', 'còn nguyên sau khi tải lại lúc mất mạng');
@@ -136,10 +136,10 @@ test('tuần, mục tiêu, note, xóa và hoàn tác, tải dữ liệu, đăng 
   await p.fill('#q', 'duong'); assert.equal(await p.locator('#notes .line').count(), 1);
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-do=save]')]); assert.equal(fs.readFileSync(await dl.path(), 'utf8'), '# Ý tưởng đẹp\n\n#nhà #việc\n\n## Chào\n\nđường xa\n');
   const id = await p.getAttribute('[data-do=trash]', 'data-id'); await p.click('[data-do=trash]'); await p.waitForSelector('#undo'); assert.equal(await p.locator(`[data-title="${id}"]`).count(), 0); await p.click('#undo'); assert.equal(await p.locator(`[data-title="${id}"]`).count(), 1);
-  await p.click('summary'); const [js] = await Promise.all([p.waitForEvent('download'), p.click('[data-do=json]')]); assert.ok(JSON.parse(fs.readFileSync(await js.path(), 'utf8')).some(r => r.kind === 'review'));
-  await p.click('[data-k=cover][data-v=tra]'); assert.equal(await p.getAttribute('html', 'data-cover'), 'tra');
+  await p.click('[data-do=settings]'); const [js] = await Promise.all([p.waitForEvent('download'), p.click('[data-do=json]')]); assert.ok(JSON.parse(fs.readFileSync(await js.path(), 'utf8')).some(r => r.kind === 'review'));
+  await p.click('[data-do=settings]'); await p.click('[data-k=cover][data-v=tra]'); assert.equal(await p.getAttribute('html', 'data-cover'), 'tra');
   d.online = false; await p.click('[data-do=logout]'); await p.waitForSelector('#say:has-text("chưa đăng xuất")'); d.online = true;
-  await p.click('[data-do=logout]'); await p.waitForSelector('.gate'); assert.equal((await db.query("select data->>'cover' c from items where id='setting:style'")).rows[0].c, 'tra');
+  await p.click('[data-do=settings]'); await p.click('[data-do=logout]'); await p.waitForSelector('.gate'); assert.equal((await db.query("select data->>'cover' c from items where id='setting:style'")).rows[0].c, 'tra');
   await d.login('la@example.com'); await p.waitForSelector('.err:has-text("không phải chủ sổ")');
   assert.deepEqual(d.errors, []); await d.c.close();
 });
@@ -175,16 +175,16 @@ test('kiến thức, mẹo: ghi từ hộp Thêm vào Thư viện, đồng bộ 
   await p.fill('dialog [name=body]', 'Luộc trứng 7 phút\nngâm nước đá'); await call(own, 0, [row('note:khac', { title: 'Máy khác', body: '' })]); await d.sync(); assert.match(await p.inputValue('dialog [name=body]'), /ngâm nước đá/);
   await p.fill('dialog [name=src]', 'https://example.com/a'); await d.shot('tip-dialog'); await p.click('dialog [type=submit]');
   await p.click('.line:has-text("Luộc trứng 7 phút")'); await p.waitForSelector('.ProseMirror'); assert.match(await p.textContent('.ProseMirror'), /ngâm nước đá.*Nguồn: https:\/\/example.com\/a/s); assert.match(await p.inputValue('.tags'), /kiến thức/);
-  await d.sync(); const b = await device({ viewport: { width: 390, height: 844 } }); await b.login(); await b.p.waitForSelector('.weight'); await go(b, '#/thu-vien'); assert.match(await b.p.textContent('#view'), /Kiến thức, mẹo.*Luộc trứng/s); await b.shot('tip-phone');
+  await d.sync(); const b = await device({ viewport: { width: 390, height: 844 } }); await b.login(); await b.p.waitForSelector('.led'); await go(b, '#/thu-vien'); assert.match(await b.p.textContent('#view'), /Kiến thức, mẹo.*Luộc trứng/s); await b.shot('tip-phone');
   assert.deepEqual([...d.errors, ...b.errors], []); await d.c.close(); await b.c.close();
 });
 
 test('ghi nhanh: một câu chia đúng chỗ, hoàn tác được; mục tiêu tháng hiện trong trang Ngày', async () => {
   const d = await device(), p = d.p; await d.login(); await p.waitForSelector('.weight'); await go(d, '#/muc-tieu');
   const m = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 7);
-  await call(own, 0, [row('goal:nhanh', { title: 'Thi bằng lái', period: m, link: '', order: 99 })]); await d.sync(); await go(d, '#/ngay'); assert.match(await p.textContent('#view'), /Đang hướng tới.*Thi bằng lái/s);
+  await call(own, 0, [row('goal:nhanh', { title: 'Thi bằng lái', period: m, link: '', order: 99 })]); await d.sync(); await go(d, '#/ngay'); assert.match(await p.textContent('#view'), /Mục tiêu đang làm.*Thi bằng lái/s);
   const kg = await p.textContent('#wout');
-  await p.click('.top [data-do=quickly]'); await p.fill('#qi', '61,3 kg, uống 2 ly matcha, mua nước cam'); assert.match(await p.textContent('#qout'), /Cân nặng61,3 kg.*Đồ uống2 matcha.*Ghi vộimua nước cam/s);
+  await p.click('.top [data-do=quickly]'); await p.fill('#qi', '61,3 kg, uống 2 ly matcha, mua nước cam'); assert.match(await p.textContent('#qout'), /Cân nặng61,3 kg.*Đồ uống2 matcha.*Ghi chúmua nước cam/s);
   await p.click('dialog [type=submit]'); assert.equal(await p.textContent('#wout'), '61,3'); assert.match(await p.textContent('.ProseMirror'), /mua nước cam/);
   await p.click('#undo'); assert.equal(await p.textContent('#wout'), kg); assert.doesNotMatch(await p.textContent('#view'), /mua nước cam/);
   assert.deepEqual(d.errors, []); await d.c.close();
