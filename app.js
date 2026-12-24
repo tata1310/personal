@@ -67,7 +67,7 @@ const parse = () => { const [, v, ...a] = decodeURIComponent(location.hash).spli
 const day = () => /^\d{4}-\d\d-\d\d$/.test(route.a) ? route.a : today();
 const tabTo = v => { const s = route.v === 'ngay' || route.v === 'tuan' ? day() : route.v === 'thang' || route.v === 'theo-doi' ? (month() === today().slice(0, 7) ? today() : month() + '-01') : today(); return `#/${v}` + ({ ngay: '/' + s, tuan: '/' + s, thang: '/' + s.slice(0, 7), nam: '/' + s.slice(0, 4), 'theo-doi': '/' + s.slice(0, 7), 'muc-tieu': '' }[v] || ''); };
 const month = () => /^\d{4}-\d\d/.test(route.a) ? route.a.slice(0, 7) : today().slice(0, 7);
-const tab = v => `<a href="${tabTo(v)}" ${route.v === v ? 'aria-current="page"' : ''}>${ic(TABS[v][0])}${TABS[v][1]}</a>`;
+const tab = (v, on = route.v === v) => `<a href="${tabTo(v)}" ${on ? 'aria-current="page"' : ''}>${ic(TABS[v][0])}${TABS[v][1]}</a>`;
 // Bốn mức xem của cùng một cuốn lịch nằm trong một thanh, các mục khác là thẻ đánh dấu ở mép sổ.
 const ZOOM = ['ngay', 'tuan', 'thang', 'nam'];
 const zoom = () => `<nav class="zoom" aria-label="Mức xem lịch">${ZOOM.map(v => `<a href="${tabTo(v)}" ${route.v === v ? 'aria-current="page"' : ''}>${TABS[v][1]}</a>`).join('')}</nav>`;
@@ -169,8 +169,8 @@ ${habitTable(ds)}${rhythm(ds)}<div><h2>Kế hoạch tuần</h2>${area('plan:' + 
     // Cuối năm mà năm nay chưa đặt gì thì mở sẵn năm sau.
     const now = today().slice(0, 4), has = y => list('goal').some(g => g.data.period.startsWith(y)), y = /^\d{4}$/.test(route.a) ? route.a : !has(now) && has(String(+now + 1)) ? String(+now + 1) : now;
     const ms = [...new Set([y === now ? today().slice(0, 7) : y + '-01', ...list('goal').map(g => g.data.period).filter(p => p.startsWith(y) && /^\d{4}-\d/.test(p))])].sort();
-    return spread(`${head('Mục tiêu', y, arrows('#/muc-tieu/' + (y - 1), '#/muc-tieu/' + (+y + 1), 'Năm'))}${goals(y, 'Cả năm')}`,
-    [1, 2, 3, 4].map(q => goals(`${y}-Q${q}`, `Quý ${q}`)).join('') + ms.map(m => goals(m, monthName(m))).join(''), 'Cả năm', 'Quý và tháng');
+    return spread(`${head('Mục tiêu', y, arrows('#/muc-tieu/' + (y - 1), '#/muc-tieu/' + (+y + 1), 'Năm'))}${goals(y, 'Cả năm')}${[1, 2, 3, 4].map(q => goals(`${y}-Q${q}`, `Quý ${q}`)).join('')}`,
+    ms.map(m => goals(m, monthName(m))).join(''), 'Năm và quý', 'Từng tháng');
   },
   'theo-doi'() {
     const m = month(), ds = monthDays(m), hs = habits(), w = list('weight').filter(r => r.day.startsWith(m)).sort((a, b) => a.day < b.day ? -1 : 1), v = w.map(r => r.data.v), lo = Math.min(...v), hi = Math.max(...v);
@@ -182,15 +182,16 @@ ${habitTable(ds)}${rhythm(ds)}<div><h2>Kế hoạch tuần</h2>${area('plan:' + 
 <div><h2>Giờ học</h2>${st.some(Boolean) ? `<p class="quiet">Cả tháng ${hours(st.reduce((a, b) => a + b))}, ngày nhiều nhất ${hours(Math.max(...st))}.</p><div class="cols" role="img" aria-label="Giờ học từng ngày trong tháng">${ds.map((s, i) => `<i style="height:${st[i] / top * 100}%" title="${dm(s)}: ${hours(st[i])}"></i>`).join('')}</div>${axis}` : empty('Tháng này chưa ghi giờ học.')}</div>`, 'Thói quen', 'Cân nặng, giờ học');
   },
   'thu-vien'() {
-    const sel = get(route.a), all = library(), group = (st, n) => { const l = all.filter(b => b.data.state === st); return l.length ? `<div><h2>${n}</h2>${l.map(b => libRow(b, st === 'doing')).join('')}</div>` : ''; };
+    // Màn rộng không để trống trang phải: mở sẵn cuốn đang đọc. Điện thoại ẩn trang này khi chưa chọn.
+    const all = library(), sel = get(route.a) || all.find(b => b.data.state === 'doing') || all[0], group = (st, n) => { const l = all.filter(b => b.data.state === st); return l.length ? `<div><h2>${n}</h2>${l.map(b => libRow(b, st === 'doing')).join('')}</div>` : ''; };
     const d = sel?.data;
-    return spread(`<header><h1 class="big">Thư viện</h1></header><button class="act start" data-do="item" data-id="">Thêm vào Thư viện</button>${all.length || tips().length ? group('doing', 'Đang học, đang đọc') + group('todo', 'Chưa bắt đầu') + group('done', 'Đã xong') + (tips().length ? `<div><h2>Kiến thức, mẹo</h2>${tips().map(noteLine).join('')}</div>` : '') : empty('Kệ còn trống. Thêm cuốn đang đọc, khóa đang học, hoặc một mẹo hay vừa lướt thấy.')}<a class="act start" href="#/note">Tất cả ghi chú</a>`,
+    return spread(`<header><h1 class="big">Thư viện</h1><button class="act start" data-do="item" data-id="" aria-label="Thêm vào Thư viện">Thêm</button></header>${all.length || tips().length ? group('doing', 'Đang học, đang đọc') + group('todo', 'Chưa bắt đầu') + group('done', 'Đã xong') + (tips().length ? `<div><h2>Kiến thức, mẹo</h2>${tips().map(noteLine).join('')}</div>` : '') : empty('Kệ còn trống. Thêm cuốn đang đọc, khóa đang học, hoặc một mẹo hay vừa lướt thấy.')}<a class="act start" href="#/note">Tất cả ghi chú</a>`,
     sel ? `<div><a class="act phoneback" href="#/thu-vien">‹ Thư viện</a><h1>${esc(d.title)}</h1><p class="quiet">${[d.author, `${unitOf(sel)} ${pos(sel.id)}/${d.total}`].filter(Boolean).map(esc).join(', ')}</p>${bar(pos(sel.id) / d.total * 100)}<fieldset class="states"><legend class="sr">Trạng thái</legend>${[['todo', 'Chưa bắt đầu'], ['doing', 'Đang học'], ['done', 'Đã xong']].map(([k, n]) => `<button data-do="state" data-id="${sel.id}" data-v="${k}" aria-pressed="${d.state === k}">${k === 'doing' && sel.kind === 'book' ? 'Đang đọc' : n}</button>`).join('')}</fieldset></div>
 <div><h2>Điều sẽ áp dụng</h2>${md(sel.id, 'idea', 'Điều sẽ áp dụng', 'Sẽ thử làm gì trước?')}</div><div class="grow"><h2>${sel.kind === 'book' ? 'Trích dẫn và ghi chép' : 'Ghi chép'}</h2>${md(sel.id, 'quotes', 'Ghi chép', 'Gõ / để thêm danh sách, trích dẫn')}</div><div class="two"><button class="act" data-do="item" data-id="${sel.id}">Sửa thông tin</button><button class="act" data-do="trash" data-id="${sel.id}" data-to="#/thu-vien">Xóa</button></div>` : empty('Chọn sách hoặc khóa học để xem tiến độ và ghi chép.'), 'Danh sách', 'Chi tiết');
   },
   note() {
-    const sel = rows.get(route.a)?.deleted ? null : /^note:/.test(route.a) && get(route.a);
-    return spread(`<header><h1 class="big">Ghi chú</h1></header><div class="row"><input id="q" type="search" placeholder="Tìm trong ghi chú" aria-label="Tìm trong ghi chú" value="${esc(query)}"><button class="act" data-do="note">Ghi chú mới</button></div><div id="notes">${noteList()}</div>`,
+    const sel = rows.get(route.a)?.deleted ? null : /^note:/.test(route.a) && get(route.a) || notes()[0];
+    return spread(`<header><h1 class="big">Ghi chú</h1><button class="act start" data-do="note">Ghi chú mới</button></header><div><input id="q" type="search" placeholder="Tìm trong ghi chú" aria-label="Tìm trong ghi chú" value="${esc(query)}"></div><div id="notes">${noteList()}</div>`,
     sel ? `<div><a class="act phoneback" href="#/note">‹ Ghi chú</a><input class="title" data-in="title" data-id="${sel.id}" value="${esc(sel.data.title)}" placeholder="${esc(sel.day ? noteTitle({ ...sel, data: {} }) : 'Tên ghi chú')}" aria-label="Tên ghi chú" maxlength="300"><input class="tags" data-in="tags" data-id="${sel.id}" value="${esc((sel.data.tags || []).join(', '))}" placeholder="Thẻ, cách nhau bằng dấu phẩy" aria-label="Thẻ"></div><div class="grow">${md(sel.id, 'body', 'Nội dung ghi chú', 'Gõ / để thêm danh sách, [[ để liên kết')}</div>${backlinks(sel)}<div class="two"><button class="act" data-do="save" data-id="${sel.id}">Tải .md</button>${sel.day ? `<a class="act" href="#/ngay/${sel.day}">Mở ngày ${dm(sel.day)}</a>` : ''}<button class="act" data-do="trash" data-id="${sel.id}" data-to="#/note">Xóa</button></div>` : empty('Chọn một ghi chú bên trái hoặc tạo ghi chú mới.'), 'Danh sách ghi chú', 'Ghi chú');
   },
 };
@@ -226,7 +227,7 @@ function render(pop) {
   const f = key(document.activeElement);
   for (const k in STYLE) document.documentElement.dataset[k] = style(k);
   $('app').innerHTML = `<div class="top"><a class="brand" href="#/ngay/${today()}">Planner 2027</a>${ZOOM.includes(route.v) ? zoom() : ''}<button class="btn" data-do="quickly">${PLUS}Ghi nhanh</button></div>
-<div class="shell"><nav class="marks" aria-label="Phần của sổ">${lich()}${MARKS.map(tab).join('')}</nav>
+<div class="shell"><nav class="marks" aria-label="Phần của sổ">${lich()}${MARKS.map(v => tab(v, route.v === v || v === 'thu-vien' && route.v === 'note')).join('')}</nav>
 <div id="view" data-v="${route.v}" data-leaf="${leaf}" class="${route.a && (route.v === 'note' || route.v === 'thu-vien') ? 'open' : ''}">${V[route.v]()}</div></div>
 <footer class="row"><p class="quiet" id="status">${esc(statusText())}</p><button class="act" data-do="settings">Cài đặt</button></footer>
 <nav class="phone" aria-label="Điều hướng">${lich()}${tab('muc-tieu')}<button class="plus" data-do="quickly" aria-label="Ghi nhanh">${PLUS}</button>${tab('thu-vien')}<button data-do="more" ${['theo-doi', 'note'].includes(route.v) ? 'aria-current="page"' : ''}>${ic('more')}Khác</button></nav>`;
@@ -307,7 +308,7 @@ const DO = {
   state({ id, v }) { put(id, { state: v }); render(); },
   goal({ id, p }) {
     const g = get(id)?.data || { title: '', period: p, link: '', target: 12 }, y = g.period.slice(0, 4);
-    dialog(id ? 'Sửa mục tiêu' : 'Mục tiêu mới', `${field('title', 'Mục tiêu', g.title, 'required maxlength="300" autocomplete="off"')}${choice('period', 'Thời gian', [[y, 'Cả năm ' + y], ...[1, 2, 3, 4].map(q => [`${y}-Q${q}`, 'Quý ' + q]), ...Array.from({ length: 12 }, (_, i) => [`${y}-${String(i + 1).padStart(2, '0')}`, 'Tháng ' + (i + 1)])], g.period)}${choice('link', 'Tính tiến độ theo', [['', 'Tự đánh dấu khi đạt'], ...habits().map(h => [h.id, h.data.name]), ...library().map(b => [b.id, b.data.title]), ['drink:water', 'Ngày uống đủ nước']], g.link)}${field('target', 'Số lần hoặc số ngày cần đạt (khi tính theo thói quen, uống nước)', g.target, 'type="number" inputmode="numeric" min="1" max="1000"')}${id ? `<button class="act" type="button" data-do="trash" data-id="${id}">Xóa mục tiêu</button>` : ''}`,
+    dialog(id ? 'Sửa mục tiêu' : 'Mục tiêu mới', `${field('title', 'Mục tiêu', g.title, 'required maxlength="300" autocomplete="off"')}${choice('period', 'Thời gian', [[y, 'Cả năm ' + y], ...[1, 2, 3, 4].map(q => [`${y}-Q${q}`, 'Quý ' + q]), ...Array.from({ length: 12 }, (_, i) => [`${y}-${String(i + 1).padStart(2, '0')}`, 'Tháng ' + (i + 1)])], g.period)}${choice('link', 'Tính tiến độ theo', [['', 'Tự đánh dấu khi đạt'], ...habits().map(h => [h.id, h.data.name]), ...library().map(b => [b.id, b.data.title]), ['drink:water', 'Ngày uống đủ nước']], g.link)}${field('target', 'Số lần hoặc số ngày cần đạt', g.target, 'type="number" inputmode="numeric" min="1" max="1000"')}${id ? `<button class="act" type="button" data-do="trash" data-id="${id}">Xóa mục tiêu</button>` : ''}`,
       f => { if (!f.title.trim()) return 'Nhập mục tiêu.'; if (/^(habit|drink)/.test(f.link) && !(+f.target >= 1)) return 'Nhập số lần hoặc số ngày cần đạt.'; put(id || 'goal:' + uid(), { title: f.title.trim(), period: f.period, link: f.link, target: Math.round(+f.target) || 1, order: g.order ?? Date.now() }); });
   },
   quickly() {
