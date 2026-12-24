@@ -157,6 +157,28 @@ test('đồ uống: chạm để thêm, bớt được, hai máy cộng dồn; p
   assert.deepEqual([...a.errors, ...b.errors], []); await a.c.close(); await b.c.close();
 });
 
+test('cân nặng: lần đầu gõ số, kéo xong nút đứng yên chỗ vừa thả', async () => {
+  const d = await device(), p = d.p; await d.login(); await p.waitForSelector('.weight');
+  await go(d, '#/ngay/2020-01-01'); assert.equal(await p.locator('#w').count(), 0);
+  await p.click('.weight .act'); await p.fill('dialog [name=v]', '52'); await p.click('dialog [type=submit]');
+  const at = () => p.$eval('#w', e => [e.min, e.max, e.value]); assert.deepEqual(await at(), ['49', '55', '52']);
+  await p.locator('#w').scrollIntoViewIfNeeded(); const b = await p.locator('#w').boundingBox(), y = b.y + b.height / 2; await p.mouse.move(b.x + b.width / 2, y); await p.mouse.down(); await p.mouse.move(b.x + b.width * .8, y, { steps: 5 }); await p.mouse.up();
+  const [lo, hi, v] = await at(); assert.deepEqual([lo, hi], ['49', '55']); assert.ok(v > 53.5 && v < 54, v); assert.equal(await p.textContent('#wout'), v.replace('.', ','));
+  await p.click('#wout'); await p.fill('dialog [name=v]', '60'); await p.click('dialog [type=submit]'); assert.deepEqual(await at(), ['57', '63', '60']);
+  assert.deepEqual(d.errors, []); await d.c.close();
+});
+
+test('kiến thức, mẹo: ghi từ hộp Thêm vào Thư viện, đồng bộ lúc đang gõ không mất chữ', async () => {
+  const d = await device(), p = d.p; await d.login(); await p.waitForSelector('.weight'); await go(d, '#/thu-vien');
+  await p.click('.start'); await p.fill('dialog [name=title]', 'Mẹo'); await p.selectOption('dialog [name=kind]', 'tip'); assert.equal(await p.inputValue('dialog [name=title]'), 'Mẹo');
+  await p.selectOption('dialog [name=kind]', 'course'); assert.equal(await p.inputValue('dialog [name=kind]'), 'course'); await p.selectOption('dialog [name=kind]', 'tip'); await p.fill('dialog [name=title]', '');
+  await p.fill('dialog [name=body]', 'Luộc trứng 7 phút\nngâm nước đá'); await call(own, 0, [row('note:khac', { title: 'Máy khác', body: '' })]); await d.sync(); assert.match(await p.inputValue('dialog [name=body]'), /ngâm nước đá/);
+  await p.fill('dialog [name=src]', 'https://example.com/a'); await d.shot('tip-dialog'); await p.click('dialog [type=submit]');
+  await p.click('.line:has-text("Luộc trứng 7 phút")'); await p.waitForSelector('.ProseMirror'); assert.match(await p.textContent('.ProseMirror'), /ngâm nước đá.*Nguồn: https:\/\/example.com\/a/s); assert.match(await p.inputValue('.tags'), /kiến thức/);
+  await d.sync(); const b = await device({ viewport: { width: 390, height: 844 } }); await b.login(); await b.p.waitForSelector('.weight'); await go(b, '#/thu-vien'); assert.match(await b.p.textContent('#view'), /Kiến thức, mẹo.*Luộc trứng/s); await b.shot('tip-phone');
+  assert.deepEqual([...d.errors, ...b.errors], []); await d.c.close(); await b.c.close();
+});
+
 test('mở được khi mất hẳn mạng', async () => {
   const d = await device(); await d.login(); await d.p.waitForSelector('.energy'); await d.p.evaluate(() => navigator.serviceWorker.ready); await d.p.waitForTimeout(300);
   d.online = false; await d.c.setOffline(true); await d.p.reload(); await d.p.waitForSelector('.energy');

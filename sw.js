@@ -1,5 +1,5 @@
 // Mở được khi mất mạng. Đổi số ở CACHE mỗi lần sửa danh sách FILES.
-const CACHE = 'planner-v2';
+const CACHE = 'planner-v3';
 const FONTS = ['hanken-grotesk-latin-ext-wght', 'hanken-grotesk-latin-wght', 'hanken-grotesk-vietnamese-wght', 'imbue-latin-ext-opsz', 'imbue-latin-opsz', 'imbue-vietnamese-opsz', 'playwrite-vn-fallback-wght'];
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'store.js', 'editor.js', 'vendor.js', 'icons.js', 'config.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', ...FONTS.map(f => `fonts/${f}-normal.woff2`)];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
