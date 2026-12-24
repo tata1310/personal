@@ -1,4 +1,4 @@
-# Planner 2027
+# Tata’s Planner
 
 Digital planner kiêm nhật ký của Tata, chạy trên iPad, Mac và điện thoại. Web app tĩnh, không cần build, ghi được khi mất mạng, đồng bộ qua Supabase.
 

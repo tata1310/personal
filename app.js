@@ -226,7 +226,7 @@ const statusText = () => status.err || (pending() ? 'Đang chờ đồng bộ' :
 function render(pop) {
   const f = key(document.activeElement);
   for (const k in STYLE) document.documentElement.dataset[k] = style(k);
-  $('app').innerHTML = `<div class="top"><a class="brand" href="#/ngay/${today()}">Planner 2027</a>${ZOOM.includes(route.v) ? zoom() : ''}<button class="btn" data-do="quickly">${PLUS}Ghi nhanh</button></div>
+  $('app').innerHTML = `<div class="top"><a class="brand" href="#/ngay/${today()}">Tata’s Planner</a>${ZOOM.includes(route.v) ? zoom() : ''}<button class="btn" data-do="quickly">${PLUS}Ghi nhanh</button></div>
 <div class="shell"><nav class="marks" aria-label="Phần của sổ">${lich()}${MARKS.map(v => tab(v, route.v === v || v === 'thu-vien' && route.v === 'note')).join('')}</nav>
 <div id="view" data-v="${route.v}" data-leaf="${leaf}" class="${route.a && (route.v === 'note' || route.v === 'thu-vien') ? 'open' : ''}">${V[route.v]()}</div></div>
 <footer class="row"><p class="quiet" id="status">${esc(statusText())}</p><button class="act" data-do="settings">Cài đặt</button></footer>
@@ -394,7 +394,7 @@ addEventListener('hashchange', () => { const p = route; route = parse(); if (p.v
 
 /* ---------- Mở sổ ---------- */
 function gate() {
-  $('app').innerHTML = `<div class="book gate"><form class="page"><h1 class="big">Planner 2027</h1><label class="field">Email<input name="email" type="email" autocomplete="username" required></label><label class="field">Mật khẩu<input name="password" type="password" autocomplete="current-password" required></label><p class="err" role="alert"></p><button class="btn">Mở sổ</button></form></div>`;
+  $('app').innerHTML = `<div class="book gate"><form class="page"><h1 class="big">Tata’s Planner</h1><label class="field">Email<input name="email" type="email" autocomplete="username" required></label><label class="field">Mật khẩu<input name="password" type="password" autocomplete="current-password" required></label><p class="err" role="alert"></p><button class="btn">Mở sổ</button></form></div>`;
   document.querySelector('.gate form').onsubmit = async e => { e.preventDefault(); const f = e.target, b = f.querySelector('button'); b.disabled = true; f.querySelector('.err').textContent = ''; const why = await login(f.email.value.trim(), f.password.value); b.disabled = false; if (why) f.querySelector('.err').textContent = why; else start(); };
 }
 let shown = today();
