@@ -179,6 +179,17 @@ test('kiến thức, mẹo: ghi từ hộp Thêm vào Thư viện, đồng bộ 
   assert.deepEqual([...d.errors, ...b.errors], []); await d.c.close(); await b.c.close();
 });
 
+test('ghi nhanh: một câu chia đúng chỗ, hoàn tác được; mục tiêu tháng hiện trong trang Ngày', async () => {
+  const d = await device(), p = d.p; await d.login(); await p.waitForSelector('.weight'); await go(d, '#/muc-tieu');
+  const m = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 7);
+  await call(own, 0, [row('goal:nhanh', { title: 'Thi bằng lái', period: m, link: '', order: 99 })]); await d.sync(); await go(d, '#/ngay'); assert.match(await p.textContent('#view'), /Đang hướng tới.*Thi bằng lái/s);
+  const kg = await p.textContent('#wout');
+  await p.click('.top [data-do=quickly]'); await p.fill('#qi', '61,3 kg, uống 2 ly matcha, mua nước cam'); assert.match(await p.textContent('#qout'), /Cân nặng61,3 kg.*Đồ uống2 matcha.*Ghi vộimua nước cam/s);
+  await p.click('dialog [type=submit]'); assert.equal(await p.textContent('#wout'), '61,3'); assert.match(await p.textContent('.ProseMirror'), /mua nước cam/);
+  await p.click('#undo'); assert.equal(await p.textContent('#wout'), kg); assert.doesNotMatch(await p.textContent('#view'), /mua nước cam/);
+  assert.deepEqual(d.errors, []); await d.c.close();
+});
+
 test('quay lại tab: có bản mới thì tải lại, đang gõ dở hay mất mạng thì để yên', async () => {
   const d = await device(), p = d.p; await d.login(); await p.waitForSelector('.weight'); await go(d, '#/ngay/2020-01-02'); await p.waitForLoadState('networkidle');
   const back = async () => { await p.evaluate(() => { window.old = true; document.dispatchEvent(new Event('visibilitychange')); }); await p.waitForTimeout(600); return p.evaluate(() => !window.old); };
@@ -193,7 +204,7 @@ test('quay lại tab: có bản mới thì tải lại, đang gõ dở hay mất
 test('mở được khi mất hẳn mạng', async () => {
   const d = await device(); await d.login(); await d.p.waitForSelector('.energy'); await d.p.evaluate(() => navigator.serviceWorker.ready); await d.p.waitForTimeout(300);
   d.online = false; await d.c.setOffline(true); await d.p.reload(); await d.p.waitForSelector('.energy');
-  assert.ok(await d.p.evaluate(async () => { await document.fonts.ready; return document.fonts.check('300 17px "Playwrite VN"') && document.fonts.check('300 90px Imbue'); })); await d.c.close();
+  assert.ok(await d.p.evaluate(async () => { await document.fonts.ready; return document.fonts.check('500 16px Montserrat') && document.fonts.check('italic 300 50px Newsreader'); })); await d.c.close();
 });
 
 test('không tràn ngang, chụp hình các trang', async () => {
@@ -204,7 +215,7 @@ test('không tràn ngang, chụp hình các trang', async () => {
   assert.deepEqual((await call(own, 0, rowsX)).rejected, []);
   for (const [n, w, h, s] of [['phone', 390, 844, 'light'], ['ipad', 1180, 820, 'light'], ['ipadp', 820, 1180, 'dark'], ['small', 360, 740, 'dark']]) {
     const d = await device({ viewport: { width: w, height: h }, colorScheme: s }); await d.p.goto(url); await d.shot(n + '-gate'); await d.login(); await d.p.waitForSelector('.led');
-    for (const v of ['ngay', 'tuan', 'thang', 'nam', 'theo-doi', 'thu-vien', 'thu-vien/book:x1', 'note', 'note/' + (await call(own, 0, [])).rows.find(r => r.kind === 'note' && r.data.title && !r.deleted).id]) { await go(d, '#/' + v); assert.ok(await d.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n} ${v} tràn ngang`); await d.shot(`${n}-${v.replace(/\W/g, '-').slice(0, 14)}`); }
+    for (const v of ['ngay', 'tuan', 'thang', 'nam', 'muc-tieu', 'theo-doi', 'thu-vien', 'thu-vien/book:x1', 'note', 'note/' + (await call(own, 0, [])).rows.find(r => r.kind === 'note' && r.data.title && !r.deleted).id]) { await go(d, '#/' + v); assert.ok(await d.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n} ${v} tràn ngang`); await d.shot(`${n}-${v.replace(/\W/g, '-').slice(0, 14)}`); }
     assert.deepEqual(d.errors, []); await d.c.close();
   }
 });

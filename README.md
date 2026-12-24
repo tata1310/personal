@@ -35,4 +35,4 @@ Cần Postgres ở `postgres://postgres@localhost:5499/` (hoặc đặt biến `
 cd tools && npm i && npm i --no-save playwright && npm test
 ```
 
-Icon: [Streamline](https://www.streamlinehq.com) Freehand và Plump, CC BY 4.0, đã đổi màu. Phông: Imbue, Hanken Grotesk, Playwrite VN, giấy phép OFL.
+Icon: [Streamline](https://www.streamlinehq.com) Freehand và Plump, CC BY 4.0, đã đổi màu. Phông: Newsreader, Montserrat, Playwrite VN, giấy phép OFL.
