@@ -84,6 +84,28 @@ test('phím tắt cân nặng vẫn chạy, số nhập tay vẫn thắng', asyn
   const [y] = await as({}, 'anon', 'select public.log_weight($1, $2, $3) t', [key, '55', '2026-01-05']); assert.match(y.t, /Giữ số/); assert.ok(today);
 });
 
+test('phím tắt sức khỏe: gộp theo ngày, ngủ không đếm trùng, số nhập tay vẫn thắng', async () => {
+  const key = (await db.query('select private.new_health_key() k')).rows[0].k, D = (await db.query("select array(select ((now() at time zone 'Asia/Ho_Chi_Minh')::date - n)::text from generate_series(0, 8) n) d")).rows[0].d;
+  const send = (o, k = key) => { const f = Object.entries({ key: k, ...o }); return as({}, 'anon', `select public.log_health(${f.map(([n], i) => `p_${n} => $${i + 1}`)}) t`, f.map(x => x[1])).then(r => r[0].t); };
+  const at = (d, t) => `${d}T${t}:00+07:00`, val = async id => (await call(own, 0, [])).rows.find(r => r.id === id)?.data.v;
+  await assert.rejects(send({ steps_day: D[0], steps: '5' }, 'sai'), { code: '42501' });
+  await assert.rejects(send({ steps_day: '14 thg 1, 2027', steps: '5' }), /ISO 8601/);
+  await assert.rejects(send({ steps_day: D[0], steps: '5\n6' }), /chưa khớp/);
+  await assert.rejects(send({ sleep_start: D[0], sleep_end: D[0], sleep_kind: 'REM' }), /ISO 8601/);
+  assert.equal(await send({}), 'Không có số nào từ Sức khỏe');
+  const t = await send({ steps_day: [D[8], D[1], D[0], D[0]].map(d => at(d, '00:00')).join('\n'), steps: '900\n6.432\n1200 bước\n34,4', exercise_day: at(D[1], '00:00'), exercise: '32 phút',
+    sleep_start: [at(D[1], '23:00'), at(D[0], '00:30'), at(D[1], '23:30'), at(D[1], '22:30'), at(D[0], '03:00')].join('\n'), sleep_end: [at(D[0], '00:30'), at(D[0], '02:00'), at(D[0], '01:00'), at(D[0], '07:00'), at(D[0], '03:30')].join('\n'), sleep_kind: 'Core\nREM\nAsleep\nTrên giường\nAwake',
+    weight_day: at(D[0], '07:00'), weight: '43,25 kg' });
+  assert.match(t, /bước chân 2 ngày, tập luyện 1 ngày, cân nặng 1 ngày, giấc ngủ 1 ngày/);
+  assert.deepEqual(await Promise.all(['steps:' + D[1], 'steps:' + D[0], 'steps:' + D[8], 'exercise:' + D[1], 'sleep:' + D[0], 'weight:' + D[0]].map(val)), [6432, 1234, undefined, 32, 180, 43.3]);
+  assert.match(await send({ steps_day: D[1], steps: '6432' }), /0 ngày/, 'gửi lại không đổi gì');
+  const w = (await call(own, 0, [])).rows.find(r => r.id === 'weight:' + D[0]); await call(own, 0, [row(w.id, { v: 44 }, { day: D[0], rev: w.rev })]);
+  await send({ weight_day: D[0], weight: '50' }); assert.equal(await val(w.id), 44);
+  const d = await device(); await d.login(); await d.p.waitForSelector('.health'); assert.match(await d.p.textContent('.health'), /1\.234 bước.*3 giờ/s);
+  await go(d, '#/theo-doi'); assert.match(await d.p.textContent('#view'), /Bước chân.*Trung bình/s); assert.deepEqual(d.errors, []);
+  await db.query('delete from public.metrics');
+});
+
 test('ghi một ngày lúc mất mạng trên điện thoại, mở Mac thấy đủ', async () => {
   const a = await device({ viewport: { width: 390, height: 844 } });
   await a.login(ME, 'sai'); await a.p.waitForSelector('.err:has-text("chưa đúng")');

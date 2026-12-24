@@ -95,6 +95,12 @@ function habitTable(ds, sel) {
 }
 // Khung thanh kéo của từng ngày: chỉ đổi khi số chạm mép, để nút không nhảy khỏi chỗ vừa thả.
 const scale = {};
+// Số từ Apple Health, chỉ hiện khi ngày đó có.
+const HEALTH = { steps: ['Bước chân', n => vnum(n) + ' bước'], sleep: ['Giấc ngủ', hours], exercise: ['Tập luyện', hours] };
+function healthBox(s) {
+  const l = Object.entries(HEALTH).filter(([k]) => metric(k, s));
+  return l.length ? `<div class="health"><h2>Sức khỏe</h2><dl>${l.map(([k, [t, f]]) => `<dt>${t}</dt><dd>${f(metric(k, s))}</dd>`).join('')}</dl></div>` : '';
+}
 function weightBox(s) {
   const past = list('weight').filter(r => r.day <= s).sort((a, b) => a.day < b.day ? -1 : 1).slice(-14), own = metric('weight', s), cur = own ?? past.at(-1)?.data.v;
   if (!cur) return `<div class="weight card"><h2>Cân nặng</h2><div class="row"><span class="quiet">Chưa ghi cân nặng.</span><button class="act" data-do="weight" ${s > today() ? 'disabled' : ''}>Nhập cân nặng</button></div></div>`;
@@ -141,7 +147,7 @@ const V = {
 ${claudeNotes(s)}${habitTable(week(s), s)}${rhythm(week(s))}${aims(s)}
 <div><h2>Đang học, đang đọc</h2>${doing.map(b => libRow(b, s <= today())).join('')}${studyRow(s)}<div class="two wrap"><button class="act" data-do="item" data-id="">Thêm sách hoặc khóa học</button><button class="act" data-do="tip">Ghi kiến thức, mẹo</button></div></div>`,
     `<div><h2 id="elabel">Năng lượng</h2><div class="energy" role="group" aria-label="Năng lượng">${[1, 2, 3, 4, 5].map(n => `<button data-do="energy" data-n="${n}" class="${n === e ? 'on' : ''}" aria-pressed="${n === e}" aria-label="${FEEL[n - 1]}" title="${FEEL[n - 1]}" ${s > today() ? 'disabled' : ''}>${face(n)}<span>${FEEL[n - 1]}</span></button>`).join('')}</div></div>
-<div><h2>Nhật ký</h2>${area('diary:' + s, 'Nhật ký', 'Hôm nay thế nào?', 240)}</div>${drinkBox(s)}${weightBox(s)}
+<div><h2>Nhật ký</h2>${area('diary:' + s, 'Nhật ký', 'Hôm nay thế nào?', 240)}</div>${drinkBox(s)}${healthBox(s)}${weightBox(s)}
 <div class="grow"><h2>Ghi chú trong ngày</h2>${md('note:' + s, 'body', 'Ghi chú trong ngày', 'Gõ / để thêm danh sách, [[ để liên kết')}</div>`, 'Việc trong ngày', 'Nhật ký');
   },
   tuan() {
@@ -160,7 +166,7 @@ ${habitTable(ds)}${rhythm(ds)}<div><h2>Kế hoạch tuần</h2>${area('plan:' + 
   },
   nam() {
     const y = /^\d{4}/.test(route.a) ? route.a.slice(0, 4) : today().slice(0, 4), n = {};
-    for (const r of rows.values()) if (!r.deleted && r.day?.startsWith(y) && r.kind !== 'steps' && r.kind !== 'sleep') n[r.day] = (n[r.day] || 0) + 1;
+    for (const r of rows.values()) if (!r.deleted && r.day?.startsWith(y) && !HEALTH[r.kind]) n[r.day] = (n[r.day] || 0) + 1;
     return spread(`${head(y, '', arrows('#/nam/' + (y - 1), '#/nam/' + (+y + 1), 'Năm'))}
 <div class="year">${Array.from({ length: 12 }, (_, i) => { const m = `${y}-${String(i + 1).padStart(2, '0')}`; return `<a href="#/thang/${m}" aria-label="${monthName(m)}">T${i + 1}</a>${monthDays(m).map(s => `<a href="#/ngay/${s}" tabindex="-1" aria-hidden="true" class="l${Math.min(3, Math.ceil((n[s] || 0) / 2))} ${s === today() ? 'now' : ''}" title="${dm(s)}"></a>`).join('')}${'<i></i>'.repeat(31 - monthDays(m).length)}`; }).join('')}</div><p class="quiet">Mỗi ô là một ngày, càng đậm là ghi càng nhiều. Chạm để mở ngày đó.</p>`,
     goals(y, 'Mục tiêu năm') + `<a class="act start" href="#/muc-tieu/${y}">Xem mục tiêu quý và tháng</a>`, 'Lịch', 'Mục tiêu');
@@ -174,12 +180,13 @@ ${habitTable(ds)}${rhythm(ds)}<div><h2>Kế hoạch tuần</h2>${area('plan:' + 
   },
   'theo-doi'() {
     const m = month(), ds = monthDays(m), hs = habits(), w = list('weight').filter(r => r.day.startsWith(m)).sort((a, b) => a.day < b.day ? -1 : 1), v = w.map(r => r.data.v), lo = Math.min(...v), hi = Math.max(...v);
-    const X = s => (num(s) - .5) / ds.length * 100, Y = n => hi === lo ? 50 : 92 - (n - lo) / (hi - lo) * 84, st = ds.map(s => metric('study', s) || 0), top = Math.max(...st, 60);
+    const X = s => (num(s) - .5) / ds.length * 100, Y = n => hi === lo ? 50 : 92 - (n - lo) / (hi - lo) * 84, st = ds.map(s => metric('study', s) || 0);
     const axis = `<div class="axis" aria-hidden="true"><span>${dm(ds[0])}</span><span>${dm(ds.at(-1))}</span></div>`;
+    const cols = (t, n, f, avg) => { const got = n.filter(Boolean), sum = got.reduce((a, b) => a + b, 0), max = Math.max(...n, 60); return got.length ? `<div><h2>${t}</h2><p class="quiet">${avg ? `Trung bình ${f(Math.round(sum / got.length))} mỗi ngày có số` : `Cả tháng ${f(sum)}`}, ngày nhiều nhất ${f(Math.max(...n))}.</p><div class="cols" role="img" aria-label="${t} từng ngày trong tháng">${ds.map((s, i) => `<i style="height:${n[i] / max * 100}%" title="${dm(s)}: ${f(n[i])}"></i>`).join('')}</div>${axis}</div>` : ''; };
     return spread(`${head(monthName(m), 'Theo dõi ' + m.slice(0, 4), arrows('#/theo-doi/' + addMonth(m, -1), '#/theo-doi/' + addMonth(m, 1), 'Tháng'))}
 <div><h2>Thói quen</h2>${hs.length ? hs.map(h => { const k = ds.filter(s => done(h.id, s)).length; return `<div class="strip"><div class="row"><span>${esc(h.data.name)}</span><span class="quiet">${k} lần</span></div><div role="img" aria-label="${esc(h.data.name)}: ${k} lần trong tháng">${ds.map(s => `<i class="${done(h.id, s) ? 'on' : ''}" title="${dm(s)}"></i>`).join('')}</div></div>`; }).join('') + axis : empty('Chưa có thói quen nào. Thêm ở trang Ngày.')}</div>`,
     `<div><h2>Cân nặng</h2>${v.length ? `<p class="quiet">${v.length} lần ghi, từ ${vnum(lo, 1)} đến ${vnum(hi, 1)} kg.</p><div class="chart" role="img" aria-label="Cân nặng trong tháng, thấp nhất ${vnum(lo, 1)}, cao nhất ${vnum(hi, 1)} kg"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${w.map(r => X(r.day) + ',' + Y(r.data.v)).join(' ')}"/></svg>${w.map(r => `<i style="left:${X(r.day)}%;top:${Y(r.data.v)}%" title="${dm(r.day)}: ${vnum(r.data.v, 1)} kg"></i>`).join('')}</div>${axis}` : empty('Tháng này chưa ghi cân nặng.')}</div>
-<div><h2>Giờ học</h2>${st.some(Boolean) ? `<p class="quiet">Cả tháng ${hours(st.reduce((a, b) => a + b))}, ngày nhiều nhất ${hours(Math.max(...st))}.</p><div class="cols" role="img" aria-label="Giờ học từng ngày trong tháng">${ds.map((s, i) => `<i style="height:${st[i] / top * 100}%" title="${dm(s)}: ${hours(st[i])}"></i>`).join('')}</div>${axis}` : empty('Tháng này chưa ghi giờ học.')}</div>`, 'Thói quen', 'Cân nặng, giờ học');
+${cols('Giờ học', st, hours) || `<div><h2>Giờ học</h2>${empty('Tháng này chưa ghi giờ học.')}</div>`}${Object.entries(HEALTH).map(([k, [t, f]]) => cols(t, ds.map(s => metric(k, s) || 0), f, true)).join('')}`, 'Thói quen', 'Cân nặng, giờ học, sức khỏe');
   },
   'thu-vien'() {
     // Màn rộng không để trống trang phải: mở sẵn cuốn đang đọc. Điện thoại ẩn trang này khi chưa chọn.

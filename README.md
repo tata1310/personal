@@ -17,6 +17,7 @@ Repo này công khai: chỉ chứa code, không để dữ liệu, email hay kh�
 
 - `items`: mỗi thói quen, lần đánh dấu, nhật ký, note, sách, khóa học, mục tiêu là một dòng. Xóa là đặt `deleted_at`, không ai có quyền xóa hẳn.
 - `metrics`: mỗi ngày mỗi loại một số (cân nặng, năng lượng, phút học, và số từ Apple Health).
+- Phím tắt iPhone gửi bước chân, tập luyện, giấc ngủ, cân nặng qua hàm `log_health` (mã riêng, chỉ ghi, không đọc). Số nhập tay luôn thắng.
 - App chỉ gọi hàm `sync`. Dòng đã đổi trên máy chủ không bị ghi đè, app nhận về và tự trộn.
 - Chỉ email trong `private.owner` vào được. Token của ứng dụng ngoài (Claude, đợt 2) hiện bị chặn hoàn toàn.
 
