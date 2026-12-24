@@ -28,12 +28,12 @@ let sayTimer; const say = (m, undo) => { $('say').innerHTML = `<span>${esc(m)}</
 const grow = e => { e.style.height = 'auto'; e.style.height = e.scrollHeight + 'px'; };
 
 /* ---------- Kiểu sổ và icon ---------- */
-const STYLE = { cover: [['tim', 'Tím chiều', '#cfc4f8,#fbeee8'], ['suong', 'Sương hồng', '#d9b9c2,#b9a9c9'], ['dao', 'Nắng đào', '#e6c3a4,#d3a3a3'], ['troi', 'Trời sớm', '#a9c0d2,#b3acd0'], ['tra', 'Trà xanh', '#abc2ae,#d3cca9']], paper: [['ke', 'Kẻ ngang'], ['cham', 'Chấm'], ['tron', 'Trơn']], hand: [['in', 'Chữ in'], ['tay', 'Chữ tay']], icon: [['v', 'Vẽ tay'], ['m', 'Mũm mĩm']] };
+const STYLE = { cover: [['tim', 'Tím khói', '#d6d0e0,#f1ebe4'], ['suong', 'Sương hồng', '#d9b9c2,#b9a9c9'], ['dao', 'Nắng đào', '#e6c3a4,#d3a3a3'], ['troi', 'Trời sớm', '#a9c0d2,#b3acd0'], ['tra', 'Trà xanh', '#abc2ae,#d3cca9']], paper: [['ke', 'Kẻ ngang'], ['cham', 'Chấm'], ['tron', 'Trơn']], hand: [['in', 'Chữ in'], ['tay', 'Chữ tay']], icon: [['v', 'Vẽ tay'], ['m', 'Mũm mĩm']] };
 const LEGEND = { cover: 'Màu sổ', paper: 'Giấy', hand: 'Chữ viết', icon: 'Icon' };
 const style = k => { const v = get('setting:style')?.data[k]; return STYLE[k].some(([x]) => x === v) ? v : STYLE[k][0][0]; };
 const IC = { v: { track: 'analytics-graph-line-triple', lib: 'book-library-shelf-1', note: 'notes-quill', year: 'time-hourglass-triangle', month: 'calendar-grid', week: 'notes-book-1', day: 'calendar-date', more: 'notes-book', book: 'book-bookmark', course: 'learning-programming-book', hours: 'time-stopwatch', goal: 'focus-frame-target-1' },
   m: { track: 'graph-bar-increase', lib: 'bookmark', note: 'notepad-text', year: 'sun', month: 'calendar-mark', week: 'calendar-check', day: 'calendar-heart', more: 'multiple-stars', book: 'book-1', course: 'global-learning', hours: 'hourglass', goal: 'target-3' } };
-const FACE = ['dizzy', 'blush', 'smile-2', 'thrilled', 'shine-big-eyes'], FEEL = ['Cạn pin', 'Hơi đuối', 'Ổn', 'Vui khỏe', 'Tràn năng lượng'];
+const FACE = ['dizzy', 'blush', 'smile-2', 'thrilled', 'shine-big-eyes'], FEEL = ['Cạn pin', 'Hơi đuối', 'Ổn', 'Vui khỏe', 'Sung sức'];
 const PICK = { 'v:book-flip-page': 'Sách mở', 'v:edit-pen-write-paper': 'Viết bài', 'v:walking-symbol': 'Đi bộ', 'v:light-mode-night-architecture': 'Nhà lúc đêm', 'v:headphones-1': 'Tai nghe', 'v:modern-music-bass-guitar': 'Đàn', 'v:design-tool-pen-pencil-brush': 'Bút cọ', 'v:vintage-camera-polaroid': 'Máy ảnh', 'v:business-metaphor-lucky-cat': 'Mèo may mắn', 'v:human-resources-employee-crown-woman': 'Vương miện', 'v:newspaper-read-man': 'Đọc báo', 'v:water-fountain-drink': 'Uống nước', 'v:time-stopwatch': 'Đồng hồ', 'v:smiley-thrilled': 'Mặt cười',
   'm:book-1': 'Quyển sách', 'm:pencil-square': 'Bút chì', 'm:pet-paw': 'Dấu chân', 'm:moon-stars': 'Trăng sao', 'm:coffee-mug': 'Cốc nóng', 'm:dumbell': 'Tạ', 'm:bicycle-bike': 'Xe đạp', 'm:lipstick': 'Son', 'm:potted-flower': 'Chậu hoa', 'm:paint-palette': 'Bảng màu', 'm:dog-1': 'Cún', 'm:cake-slice': 'Bánh ngọt', 'm:candle': 'Nến', 'm:water-melon': 'Dưa hấu', 'm:music-note-2': 'Nốt nhạc', 'm:leaf-protect': 'Chiếc lá' };
 // Đồ uống trong ngày: mỗi lần chạm là một dòng riêng, hai máy cùng ghi thì cộng dồn.
@@ -75,11 +75,11 @@ const lich = () => `<a href="#/ngay/${today()}" ${ZOOM.includes(route.v) ? 'aria
 const head = (h, sub = '', go = '') => `<header><div><h1>${h}</h1>${sub && `<span class="quiet">${sub}</span>`}</div>${go}</header>`;
 const arrows = (prev, next, what) => `<div class="go"><a href="${prev}" data-f="prev" aria-label="${what} trước">‹</a><a href="${next}" data-f="next" aria-label="${what} sau">›</a></div>`;
 const spread = (l, r, a = 'Trang trái', b = 'Trang phải') => `<div class="book"><section class="page" aria-label="${a}">${l}</section><section class="page" aria-label="${b}">${r}</section><div class="ribbon"></div></div>`;
-const ring = (n, all) => `<svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/>${n ? `<circle class="arc" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="${Math.min(100, n / all * 100)} 100"/>` : ''}<text x="60" y="73">${n}</text></svg>`;
+const ring = (n, all) => `<svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/>${n ? `<circle class="arc" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="${Math.min(100, n / all * 100)} 100"/>` : ''}</svg>`;
 // Mỗi thói quen chỉ tính tới số lần đã đặt, làm dư một cái không che cái còn thiếu.
 function rhythm(ds) {
   const hs = habits(), all = hs.reduce((n, h) => n + h.data.goal, 0), n = hs.reduce((n, h) => n + Math.min(h.data.goal, ds.filter(s => done(h.id, s)).length), 0);
-  return all ? `<div class="card sky-card rhythm">${ring(n, all)}<div><h2>Nhịp tuần này</h2><p>${n} trên ${all} lần</p><p class="quiet">Lỡ một ngày cũng không mất số đã có.</p></div></div>` : '';
+  return all ? `<div class="rhythm">${ring(n, all)}<div><h2>Nhịp tuần này</h2><p class="quiet">${n} trên ${all} lần</p></div></div>` : '';
 }
 const area = (id, label, ph, min, ro) => `<textarea class="ruled" id="${id}" data-body="${id}" style="min-height:${min}px" placeholder="${ph}" aria-label="${label}" ${ro ? 'readonly' : ''}>${esc(get(id)?.data.body)}</textarea>`;
 const md = (id, f, label, ph) => `<div class="md" data-md="${id}" data-field="${f}" data-label="${label}" data-ph="${ph}"></div>`;
@@ -137,7 +137,7 @@ const V = {
     return spread(`${head(`${DOW[dow(s)]},<br>${num(s)} tháng ${+s.slice(5, 7)}`, '', arrows('#/ngay/' + add(s, -7), '#/ngay/' + add(s, 7), 'Tuần'))}${s === today() ? '' : `<a class="act back" href="#/ngay/${today()}">Về hôm nay</a>`}
 ${claudeNotes(s)}${habitTable(week(s), s)}${rhythm(week(s))}${aims(s)}
 <div><h2>Đang học, đang đọc</h2>${doing.map(b => libRow(b, s <= today())).join('')}${studyRow(s)}<div class="two wrap"><button class="act" data-do="item" data-id="">Thêm sách hoặc khóa học</button><button class="act" data-do="tip">Ghi kiến thức, mẹo</button></div></div>`,
-    `<div><h1 id="elabel">${s === today() ? 'Hôm nay' : 'Ngày này'} của Tata</h1><div class="energy" role="group" aria-label="Năng lượng">${[1, 2, 3, 4, 5].map(n => `<button data-do="energy" data-n="${n}" class="${n === e ? 'on' : ''}" aria-pressed="${n === e}" aria-label="${FEEL[n - 1]}" title="${FEEL[n - 1]}" ${s > today() ? 'disabled' : ''}>${face(n)}<span>${FEEL[n - 1]}</span></button>`).join('')}</div></div>
+    `<div><h2 id="elabel">Năng lượng</h2><div class="energy" role="group" aria-label="Năng lượng">${[1, 2, 3, 4, 5].map(n => `<button data-do="energy" data-n="${n}" class="${n === e ? 'on' : ''}" aria-pressed="${n === e}" aria-label="${FEEL[n - 1]}" title="${FEEL[n - 1]}" ${s > today() ? 'disabled' : ''}>${face(n)}<span>${FEEL[n - 1]}</span></button>`).join('')}</div></div>
 <div><h2>Nhật ký</h2>${area('diary:' + s, 'Nhật ký', 'Hôm nay thế nào?', 240)}</div>${drinkBox(s)}${weightBox(s)}
 <div class="grow"><h2>Ghi vội</h2>${md('note:' + s, 'body', 'Ghi vội', 'Gõ / để chèn block, [[ để nối')}</div>`, 'Kế hoạch', 'Nhật ký');
   },

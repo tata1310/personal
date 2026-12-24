@@ -204,7 +204,7 @@ test('quay lại tab: có bản mới thì tải lại, đang gõ dở hay mất
 test('mở được khi mất hẳn mạng', async () => {
   const d = await device(); await d.login(); await d.p.waitForSelector('.energy'); await d.p.evaluate(() => navigator.serviceWorker.ready); await d.p.waitForTimeout(300);
   d.online = false; await d.c.setOffline(true); await d.p.reload(); await d.p.waitForSelector('.energy');
-  assert.ok(await d.p.evaluate(async () => { await document.fonts.ready; return document.fonts.check('500 16px Montserrat') && document.fonts.check('italic 300 50px Newsreader'); })); await d.c.close();
+  assert.ok(await d.p.evaluate(async () => { await document.fonts.ready; return document.fonts.check('500 16px Montserrat') && document.fonts.check('300 50px Newsreader'); })); await d.c.close();
 });
 
 test('không tràn ngang, chụp hình các trang', async () => {
