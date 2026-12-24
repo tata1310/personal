@@ -1,9 +1,10 @@
 // Trình soạn note: TipTap, lưu bằng Markdown. Gõ / để chèn block, [[ để nối sang note, sách, khóa học, mục tiêu.
 import { Editor, Extension, StarterKit, Markdown, TaskList, TaskItem, Placeholder, Plugin, Decoration, DecorationSet } from './vendor.js';
 
+// Việc cần làm nằm ở TickTick. TaskList chỉ giữ để ghi chú cũ có ô tích vẫn hiện đúng.
 const BLOCKS = [
   ['Đoạn văn', c => c.setParagraph()], ['Tiêu đề', c => c.setHeading({ level: 2 })], ['Tiêu đề nhỏ', c => c.setHeading({ level: 3 })],
-  ['Việc cần làm', c => c.toggleTaskList()], ['Danh sách', c => c.toggleBulletList()], ['Danh sách số', c => c.toggleOrderedList()],
+  ['Danh sách', c => c.toggleBulletList()], ['Danh sách số', c => c.toggleOrderedList()],
   ['Trích dẫn', c => c.setBlockquote()], ['Đường kẻ', c => c.setHorizontalRule()]];
 const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 

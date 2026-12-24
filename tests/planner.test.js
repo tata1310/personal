@@ -120,7 +120,7 @@ test('ghi một ngày lúc mất mạng trên điện thoại, mở Mac thấy �
   await a.p.click('[data-do=item]'); await a.p.fill('dialog [name=title]', 'Atomic Habits'); await a.p.fill('dialog [name=total]', '320'); await a.p.click('dialog [type=submit]');
   await a.p.click('[data-do=step]'); await a.p.click('[data-do=pos]'); await a.p.fill('dialog [name=n]', '142'); await a.p.click('dialog [type=submit]');
   await a.p.click('[data-do=leaf][data-n="1"]'); await a.p.fill('[data-body^=diary]', 'Ngày vui\nthật');
-  await a.p.click('.tiptap'); await a.p.keyboard.type('/viec'); await a.p.waitForSelector('.menu'); await a.p.keyboard.press('Enter'); await a.p.keyboard.type('thử ghi [[Atom'); await a.p.waitForSelector('.menu'); await a.p.keyboard.press('Enter');
+  await a.p.click('.tiptap'); await a.p.keyboard.type('/danh sach'); await a.p.waitForSelector('.menu'); await a.p.keyboard.press('Enter'); await a.p.keyboard.type('thử ghi [[Atom'); await a.p.waitForSelector('.menu'); await a.p.keyboard.press('Enter');
   assert.ok(await a.pending() > 5); await a.p.waitForTimeout(300); await a.p.reload({ waitUntil: 'load' }).catch(() => {}); await a.p.waitForSelector('.led');
   assert.equal(await a.p.inputValue('[data-body^=diary]'), 'Ngày vui\nthật', 'còn nguyên sau khi tải lại lúc mất mạng');
   await a.p.waitForSelector('#status:has-text("mất mạng")');
@@ -128,8 +128,10 @@ test('ghi một ngày lúc mất mạng trên điện thoại, mở Mac thấy �
   const b = await device({ viewport: { width: 1440, height: 900 } }); await b.login(); await b.p.waitForSelector('.led');
   assert.equal(await b.p.inputValue('[data-body^=diary]'), 'Ngày vui\nthật'); assert.equal(await b.p.textContent('#wout'), '52,6');
   assert.match(await b.p.textContent('#view'), /142\/320/); assert.match(await b.p.textContent('#view'), /30 phút/); assert.match(await b.p.textContent('.led'), /Uống nước <b>/);
-  assert.equal(await b.p.locator('.cell.on').count(), 1); assert.equal(await b.p.locator('.tiptap li[data-checked]').count(), 1); assert.equal(await b.p.textContent('.tiptap .link'), '[[Atomic Habits]]');
+  assert.equal(await b.p.locator('.cell.on').count(), 1); assert.equal(await b.p.locator('.tiptap ul li').count(), 1); assert.equal(await b.p.textContent('.tiptap .link'), '[[Atomic Habits]]');
   await b.p.click('.tiptap .link'); await b.p.waitForSelector('h1:has-text("Atomic Habits")');
+  // Mục việc cần làm đã bỏ, ghi chú cũ có ô tích vẫn hiện đúng.
+  await b.p.evaluate(async () => (await import('./store.js')).put('note:cu', { title: 'Cũ', body: '- [x] xong\n- [ ] chưa' })); await go(b, '#/note/note:cu'); await b.p.waitForSelector('.tiptap li[data-checked]'); assert.equal(await b.p.locator('.tiptap li[data-checked]').count(), 2);
   assert.deepEqual([...a.errors, ...b.errors], []); await a.c.close(); await b.c.close();
 });
 

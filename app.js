@@ -70,7 +70,7 @@ const month = () => /^\d{4}-\d\d/.test(route.a) ? route.a.slice(0, 7) : today().
 const tab = (v, on = route.v === v) => `<a href="${tabTo(v)}" ${on ? 'aria-current="page"' : ''}>${ic(TABS[v][0])}${TABS[v][1]}</a>`;
 // Bốn mức xem của cùng một cuốn lịch nằm trong một thanh, các mục khác là thẻ đánh dấu ở mép sổ.
 const ZOOM = ['ngay', 'tuan', 'thang', 'nam'];
-const zoom = () => `<nav class="zoom" aria-label="Mức xem lịch">${ZOOM.map(v => `<a href="${tabTo(v)}" ${route.v === v ? 'aria-current="page"' : ''}>${TABS[v][1]}</a>`).join('')}</nav>`;
+const zoom = () => `<nav class="zoom" aria-label="Mức xem lịch">${ZOOM.map(v => tab(v)).join('')}</nav>`;
 const lich = () => `<a href="#/ngay/${today()}" ${ZOOM.includes(route.v) ? 'aria-current="page"' : ''}>${ic('day')}Lịch</a>`;
 const head = (h, sub = '', go = '') => `<header><div><h1>${h}</h1>${sub && `<span class="quiet">${sub}</span>`}</div>${go}</header>`;
 const arrows = (prev, next, what) => `<div class="go"><a href="${prev}" data-f="prev" aria-label="${what} trước">‹</a><a href="${next}" data-f="next" aria-label="${what} sau">›</a></div>`;
@@ -91,7 +91,7 @@ const empty = t => `<p class="quiet">${t}</p>`;
 function habitTable(ds, sel) {
   const hs = habits();
   if (!hs.length) return `<div><h2>Thói quen</h2><p class="quiet">Chọn vài thói quen để bắt đầu, sau này đổi lúc nào cũng được.</p><div class="chips">${[['Đọc sách', 5, 'v:book-flip-page'], ['Học bài', 4, 'v:edit-pen-write-paper'], ['Đi bộ', 3, 'v:walking-symbol'], ['Ngủ sớm', 5, 'v:light-mode-night-architecture']].map(([n, g, i]) => `<button data-do="quick" data-n="${n}" data-g="${g}" data-i="${i}">${svg(i)}${n}</button>`).join('')}</div><button class="act" data-do="habit" data-id="">Tự đặt thói quen</button></div>`;
-  return `<div><div class="led" role="group" aria-label="Thói quen trong tuần"><span></span>${ds.map(s => `<a class="d ${s === sel ? 'sel' : ''} ${s === today() ? 'now' : ''}" href="#/ngay/${s}" ${s === sel ? 'aria-current="date"' : ''} aria-label="${DOW[dow(s)]} ${dm(s)}">${short(s)}<b>${num(s)}</b></a>`).join('')}${hs.map(h => `<button class="pick" data-do="habit" data-id="${h.id}" aria-label="Sửa ${esc(h.data.name)}"><span>${esc(h.data.name)}</span><small>${ds.filter(s => done(h.id, s)).length}/${h.data.goal} lần</small></button>${ds.map(s => { const on = done(h.id, s); return `<button data-do="check" data-id="${h.id}" data-d="${s}" class="cell ${on ? 'on' : ''} ${s === sel ? 'sel' : ''}" aria-pressed="${on}" aria-label="${esc(h.data.name)}, ${DOW[dow(s)]} ${dm(s)}" ${s > today() ? 'disabled' : ''}>${on ? svg(PICK[h.data.icon] ? h.data.icon : 'v:smiley-thrilled') : ''}</button>`; }).join('')}`).join('')}</div><button class="act" data-do="habit" data-id="">Thêm thói quen</button></div>`;
+  return `<div><div class="led" role="group" aria-label="Thói quen trong tuần"><span></span>${ds.map(s => `<a class="d ${s === sel ? 'sel' : ''} ${s === today() ? 'now' : ''}" href="#/ngay/${s}" ${s === sel ? 'aria-current="date"' : ''} aria-label="${DOW[dow(s)]} ${dm(s)}">${short(s)}<b>${num(s)}</b></a>`).join('')}${hs.map(h => `<button class="pick" data-do="habit" data-id="${h.id}" aria-label="Sửa ${esc(h.data.name)}"><span>${esc(h.data.name)}</span><small>${ds.filter(s => done(h.id, s)).length}/${h.data.goal} lần</small></button>${ds.map(s => { const on = done(h.id, s); return `<button data-do="check" data-id="${h.id}" data-d="${s}" class="cell ${on ? 'on' : ''} ${s === sel ? 'sel' : ''}" aria-pressed="${on}" aria-label="${esc(h.data.name)}, ${DOW[dow(s)]} ${dm(s)}" ${s > today() ? 'disabled' : ''}>${on || s === sel && s <= today() ? svg(PICK[h.data.icon] ? h.data.icon : 'v:smiley-thrilled') : ''}</button>`; }).join('')}`).join('')}</div><button class="act" data-do="habit" data-id="">Thêm thói quen</button></div>`;
 }
 // Khung thanh kéo của từng ngày: chỉ đổi khi số chạm mép, để nút không nhảy khỏi chỗ vừa thả.
 const scale = {};
@@ -148,7 +148,7 @@ ${claudeNotes(s)}${habitTable(week(s), s)}${rhythm(week(s))}${aims(s)}
 <div><h2>Đang học, đang đọc</h2>${doing.map(b => libRow(b, s <= today())).join('')}${studyRow(s)}<div class="two wrap"><button class="act" data-do="item" data-id="">Thêm sách hoặc khóa học</button><button class="act" data-do="tip">Ghi kiến thức, mẹo</button></div></div>`,
     `<div><h2 id="elabel">Năng lượng</h2><div class="energy" role="group" aria-label="Năng lượng">${[1, 2, 3, 4, 5].map(n => `<button data-do="energy" data-n="${n}" class="${n === e ? 'on' : ''}" aria-pressed="${n === e}" aria-label="${FEEL[n - 1]}" title="${FEEL[n - 1]}" ${s > today() ? 'disabled' : ''}>${face(n)}<span>${FEEL[n - 1]}</span></button>`).join('')}</div></div>
 <div><h2>Nhật ký</h2>${area('diary:' + s, 'Nhật ký', 'Hôm nay thế nào?', 240)}</div>${drinkBox(s)}${healthBox(s)}${weightBox(s)}
-<div class="grow"><h2>Ghi chú trong ngày</h2>${md('note:' + s, 'body', 'Ghi chú trong ngày', 'Gõ / để thêm danh sách, [[ để liên kết')}</div>`, 'Việc trong ngày', 'Nhật ký');
+<div class="grow"><h2>Ghi chú trong ngày</h2>${md('note:' + s, 'body', 'Ghi chú trong ngày', 'Gõ / để thêm danh sách, [[ để liên kết')}</div>`, 'Thói quen, mục tiêu', 'Nhật ký');
   },
   tuan() {
     const ds = week(day()), a = ds[0], b = ds[6], rv = get('review:' + a), fin = rv?.status === 'final';
