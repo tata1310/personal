@@ -148,7 +148,7 @@ ${claudeNotes(s)}${habitTable(week(s), s)}${rhythm(week(s))}${aims(s)}
 <div><h2>Đang học, đang đọc</h2>${doing.map(b => libRow(b, s <= today())).join('')}${studyRow(s)}<div class="two wrap"><button class="act" data-do="item" data-id="">Thêm sách hoặc khóa học</button><button class="act" data-do="tip">Ghi kiến thức, mẹo</button></div></div>`,
     `<div><h2 id="elabel">Năng lượng</h2><div class="energy" role="group" aria-label="Năng lượng">${[1, 2, 3, 4, 5].map(n => `<button data-do="energy" data-n="${n}" class="${n === e ? 'on' : ''}" aria-pressed="${n === e}" aria-label="${FEEL[n - 1]}" title="${FEEL[n - 1]}" ${s > today() ? 'disabled' : ''}>${face(n)}<span>${FEEL[n - 1]}</span></button>`).join('')}</div></div>
 <div><h2>Nhật ký</h2>${area('diary:' + s, 'Nhật ký', 'Hôm nay thế nào?', 240)}</div>${drinkBox(s)}${healthBox(s)}${weightBox(s)}
-<div class="grow"><h2>Ghi chú trong ngày</h2>${md('note:' + s, 'body', 'Ghi chú trong ngày', 'Gõ / để thêm danh sách, [[ để liên kết')}</div>`, 'Việc trong ngày', 'Nhật ký');
+<div class="grow"><h2>Ghi chú trong ngày</h2>${md('note:' + s, 'body', 'Ghi chú trong ngày', 'Gõ / để thêm danh sách, [[ để liên kết')}</div>`, 'Thói quen, mục tiêu', 'Nhật ký');
   },
   tuan() {
     const ds = week(day()), a = ds[0], b = ds[6], rv = get('review:' + a), fin = rv?.status === 'final';
