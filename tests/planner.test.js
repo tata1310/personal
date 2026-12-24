@@ -1,0 +1,177 @@
+// Chạy: xem README, mục Kiểm thử. Dùng Postgres thật để thử đúng luật khóa, chỉ giả phần đăng nhập.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+const need = createRequire(new URL('../tools/', import.meta.url)), pg = need('pg');
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = new URL('../', import.meta.url).pathname, base = process.env.PG || 'postgres://postgres@localhost:5499/', SHOTS = process.env.SHOTS;
+const ME = 'tata@example.com';
+let db, web, browser, url;
+
+before(async () => {
+  const admin = new pg.Client(base + 'postgres'); await admin.connect();
+  await admin.query('drop database if exists planner_test'); await admin.query('create database planner_test'); await admin.end();
+  db = new pg.Pool({ connectionString: base + 'planner_test', max: 4 });
+  for (const f of ['tests/setup.sql', ...fs.readdirSync(root + 'supabase/migrations').sort().map(f => 'supabase/migrations/' + f)]) await db.query(fs.readFileSync(root + f, 'utf8'));
+  await db.query('insert into private.owner (email) values ($1)', [ME]);
+  const headers = JSON.parse(fs.readFileSync(root + 'vercel.json')).headers[0].headers, type = { js: 'text/javascript', css: 'text/css', html: 'text/html', woff2: 'font/woff2', png: 'image/png' };
+  web = http.createServer((q, r) => { const f = root + (q.url === '/' ? 'index.html' : q.url.slice(1).split('?')[0]); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } for (const h of headers) r.setHeader(h.key, h.value); r.setHeader('content-type', type[f.split('.').pop()] || 'application/json'); r.end(fs.readFileSync(f)); }).listen(0);
+  url = `http://localhost:${web.address().port}/`;
+  browser = await chromium.launch();
+});
+after(async () => { await browser.close(); web.close(); await db.end(); });
+
+async function as(claims, role, sql, args) {
+  const c = await db.connect();
+  try { await c.query('begin'); await c.query(`set local role ${role}`); await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]); const r = await c.query(sql, args); await c.query('commit'); return r.rows; }
+  catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
+}
+const call = (claims, since, rows) => as(claims, 'authenticated', 'select public.sync($1, $2) as r', [since, JSON.stringify(rows)]).then(r => r[0].r);
+const own = { email: ME, sub: 'u1' };
+const row = (id, data, x = {}) => ({ id, kind: id.split(':')[0], day: null, data, source: 'tata', status: 'final', deleted: false, rev: 0, ...x });
+
+async function device(opt = {}) {
+  const c = await browser.newContext({ viewport: { width: 1180, height: 820 }, ...opt }), p = await c.newPage(), d = { c, p, online: true, drop: false, errors: [] };
+  p.setDefaultTimeout(8000); p.on('pageerror', e => d.errors.push(e.message)); p.on('console', m => { if (/Content Security|rejected/.test(m.text())) d.errors.push(m.text()); });
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  await c.route('https://*.supabase.co/**', async r => {
+    const q = r.request(); if (!d.online) return r.abort();
+    if (q.method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors });
+    const json = (status, b) => r.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(b) });
+    if (q.url().includes('/auth/v1/token')) {
+      const b = q.postDataJSON(); if (b.password && b.password !== 'dung') return json(400, { code: 'invalid_credentials', msg: 'Invalid login credentials' });
+      const e = x => Buffer.from(JSON.stringify(x)).toString('base64url'), email = b.email || ME;
+      return json(200, { access_token: `${e({ alg: 'HS256', typ: 'JWT' })}.${e({ sub: email, email, exp: Date.now() / 1000 + 3600 | 0 })}.c2ln`, token_type: 'bearer', expires_in: 3600, refresh_token: 'r', user: { id: email, email, aud: 'authenticated' } });
+    }
+    if (q.url().endsWith('/rpc/sync')) {
+      const b = q.postDataJSON(), claims = JSON.parse(Buffer.from(q.headers().authorization.split('.')[1], 'base64url'));
+      try { const x = await call(claims, b.p_since, b.p_rows); if (d.drop) { d.drop = false; return r.abort(); } return json(200, x); } catch (e) { return json(e.code === '42501' ? 403 : 400, { code: e.code, message: e.message }); }
+    }
+    return json(200, {});
+  });
+  d.login = async (email = ME, pw = 'dung') => { await p.goto(url); await p.fill('[name=email]', email); await p.fill('[name=password]', pw); await p.click('text=Mở sổ'); };
+  d.sync = async () => { await p.evaluate(async () => { const s = await import('./store.js'); await s.sync(); await s.sync(); }); await p.waitForTimeout(80); };
+  d.pending = () => p.evaluate(async () => (await import('./store.js')).pending());
+  d.shot = async n => { if (SHOTS) { await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(250); await p.screenshot({ path: `${SHOTS}/${n}.png`, fullPage: true }); } };
+  return d;
+}
+const go = async (d, h) => { await d.p.evaluate(x => { location.hash = x; }, h); await d.p.waitForTimeout(120); };
+
+test('chỉ chủ sổ đọc ghi được, không ai xóa được', async () => {
+  await assert.rejects(call({ email: 'la@example.com' }, 0, []), { code: '42501' });
+  await assert.rejects(call({ ...own, client_id: 'claude' }, 0, []), { code: '42501' }, 'token của Claude chưa được vào');
+  await assert.rejects(as({}, 'anon', "select public.sync(0, '[]')"), { code: '42501' });
+  await assert.rejects(as({}, 'anon', 'select * from public.items'), { code: '42501' });
+  await assert.rejects(as(own, 'authenticated', 'delete from public.items'), { code: '42501' });
+  await assert.rejects(as(own, 'authenticated', 'select * from private.owner'), { code: '42501' });
+  await call(own, 0, [row('diary:2026-01-01', { body: 'riêng' }, { day: '2026-01-01' }), row('weight:2026-01-01', { v: 52 }, { day: '2026-01-01' })]);
+  for (const t of ['items', 'metrics']) { assert.equal((await as({ ...own, client_id: 'claude' }, 'authenticated', `select * from public.${t}`)).length, 0); assert.equal((await as({ email: 'la@example.com' }, 'authenticated', `select * from public.${t}`)).length, 0); }
+});
+
+test('dữ liệu sai bị trả lại, dòng đúng cùng lượt vẫn vào', async () => {
+  const r = await call(own, 0, [row('weight:2026-01-02', { v: 900 }, { day: '2026-01-02' }), row('habit:x', { name: 'A', goal: 9 }), row('book:x', { title: 'S', state: 'doing', total: 'abc' }), row('diary:2026-01-03', { body: 'x' }, { day: '2026-01-04' }), row('lung:1', {}), row('habit:tot', { name: 'Tốt', goal: 3 })]);
+  assert.equal(r.rejected.length, 5); assert.ok(r.rows.some(x => x.id === 'habit:tot'));
+  await call(own, 0, [row('habit:tot', { name: 'Tốt', goal: 3 }, { rev: r.rows.find(x => x.id === 'habit:tot').rev, deleted: true })]);
+});
+
+test('phím tắt cân nặng vẫn chạy, số nhập tay vẫn thắng', async () => {
+  const key = (await db.query('select private.new_health_key() k')).rows[0].k, today = (await db.query("select ((now() at time zone 'Asia/Ho_Chi_Minh')::date)::text d")).rows[0].d;
+  const [x] = await as({}, 'anon', 'select public.log_weight($1, $2, $3) t', [key, '53,4 kg', '2026-01-05']); assert.match(x.t, /Đã ghi 53,4/);
+  const s = await call(own, 0, []), w = s.rows.find(r => r.id === 'weight:2026-01-05'); assert.equal(w.source, 'health'); assert.equal(w.data.v, 53.4);
+  await call(own, 0, [row('weight:2026-01-05', { v: 53 }, { day: '2026-01-05', rev: w.rev })]);
+  const [y] = await as({}, 'anon', 'select public.log_weight($1, $2, $3) t', [key, '55', '2026-01-05']); assert.match(y.t, /Giữ số/); assert.ok(today);
+});
+
+test('ghi một ngày lúc mất mạng trên điện thoại, mở Mac thấy đủ', async () => {
+  const a = await device({ viewport: { width: 390, height: 844 } });
+  await a.login(ME, 'sai'); await a.p.waitForSelector('.err:has-text("chưa đúng")');
+  await a.login(); await a.p.waitForSelector('text=Thói quen');
+  a.online = false;
+  await a.p.click('[data-do=quick] >> nth=0'); await a.p.click('[data-do=quick], [data-do=habit][data-id=""]');
+  await a.p.fill('dialog [name=name]', 'Uống nước <b>'); await a.p.selectOption('dialog [name=goal]', '7'); await a.p.click('dialog .grid label >> nth=11'); await a.p.click('dialog [type=submit]');
+  await a.p.click('.cell.sel >> nth=0'); assert.equal(await a.p.getAttribute('.cell.sel >> nth=0', 'aria-pressed'), 'true');
+  await a.p.click('.cell.sel >> nth=1'); await a.p.click('.cell.sel >> nth=1');
+  await a.p.click('[data-do=weight]'); await a.p.fill('dialog [name=v]', '52,6'); await a.p.click('dialog [type=submit]'); assert.equal(await a.p.textContent('#wout'), '52,6');
+  await a.p.click('[data-do=energy] >> nth=3'); await a.p.click('[data-do=study][data-n="15"]'); await a.p.click('[data-do=study][data-n="15"]');
+  await a.p.click('[data-do=item]'); await a.p.fill('dialog [name=title]', 'Atomic Habits'); await a.p.fill('dialog [name=total]', '320'); await a.p.click('dialog [type=submit]');
+  await a.p.click('[data-do=step]'); await a.p.click('[data-do=pos]'); await a.p.fill('dialog [name=n]', '142'); await a.p.click('dialog [type=submit]');
+  await a.p.fill('[data-body^=diary]', 'Ngày vui\nthật');
+  await a.p.click('.tiptap'); await a.p.keyboard.type('/viec'); await a.p.waitForSelector('.menu'); await a.p.keyboard.press('Enter'); await a.p.keyboard.type('thử ghi [[Atom'); await a.p.waitForSelector('.menu'); await a.p.keyboard.press('Enter');
+  assert.ok(await a.pending() > 5); await a.p.waitForTimeout(300); await a.p.reload({ waitUntil: 'load' }).catch(() => {}); await a.p.waitForSelector('.led');
+  assert.equal(await a.p.inputValue('[data-body^=diary]'), 'Ngày vui\nthật', 'còn nguyên sau khi tải lại lúc mất mạng');
+  await a.p.waitForSelector('#status:has-text("mất mạng")');
+  a.online = true; await a.sync(); assert.equal(await a.pending(), 0);
+  const b = await device({ viewport: { width: 1440, height: 900 } }); await b.login(); await b.p.waitForSelector('.led');
+  assert.equal(await b.p.inputValue('[data-body^=diary]'), 'Ngày vui\nthật'); assert.equal(await b.p.textContent('#wout'), '52,6');
+  assert.match(await b.p.textContent('#view'), /142\/320/); assert.match(await b.p.textContent('#view'), /30 phút/); assert.match(await b.p.textContent('.led'), /Uống nước <b>/);
+  assert.equal(await b.p.locator('.cell.on').count(), 1); assert.equal(await b.p.locator('.tiptap li[data-checked]').count(), 1); assert.equal(await b.p.textContent('.tiptap .link'), '[[Atomic Habits]]');
+  await b.p.click('.tiptap .link'); await b.p.waitForSelector('h1:has-text("Atomic Habits")');
+  assert.deepEqual([...a.errors, ...b.errors], []); await a.c.close(); await b.c.close();
+});
+
+test('hai máy cùng sửa: khác mục thì gộp, cùng đoạn thì giữ cả hai', async () => {
+  const [a, b] = [await device(), await device()]; for (const d of [a, b]) { await d.login(); await d.p.waitForSelector('.led'); }
+  await a.p.fill('[data-body^=diary]', 'gốc'); await a.p.locator('h1').first().click(); await a.sync(); await b.sync();
+  a.online = b.online = false;
+  await a.p.fill('[data-body^=diary]', 'gốc, ý của điện thoại'); await b.p.fill('[data-body^=diary]', 'gốc, ý của Mac'); await b.p.click('[data-do=energy] >> nth=1');
+  a.online = b.online = true; await a.sync(); await b.sync(); await a.sync();
+  for (const d of [a, b]) { const t = await d.p.inputValue('[data-body^=diary]'); assert.match(t, /điện thoại/); assert.match(t, /Mac/); assert.equal(await d.pending(), 0); }
+  // máy chủ đã nhận nhưng trả lời bị rớt: không nhân đôi, chữ gõ thêm còn nguyên
+  await a.p.fill('[data-body^=diary]', 'một'); a.drop = true; await a.sync(); await a.p.fill('[data-body^=diary]', 'một hai'); await a.sync(); assert.equal(await a.p.inputValue('[data-body^=diary]'), 'một hai');
+  // máy kia đang mở ô nhật ký: nhận chữ mới mà không mất chỗ gõ
+  await b.p.click('[data-body^=diary]'); await b.sync(); assert.equal(await b.p.inputValue('[data-body^=diary]'), 'một hai'); await b.p.keyboard.press('Control+End'); await b.p.keyboard.type(' ba'); await b.sync(); await a.sync(); assert.equal(await a.p.inputValue('[data-body^=diary]'), 'một hai ba');
+  // hai máy cùng đọc thêm: số trang cộng dồn
+  await go(a, '#/ngay'); await go(b, '#/ngay'); a.online = b.online = false; await a.p.click('[data-do=step]'); await b.p.click('[data-do=step]'); a.online = b.online = true; await a.sync(); await b.sync(); await a.sync(); assert.match(await a.p.textContent('#view'), /162\/320/);
+  assert.deepEqual([...a.errors, ...b.errors], []); await a.c.close(); await b.c.close();
+});
+
+test('tuần, mục tiêu, note, xóa và hoàn tác, tải dữ liệu, đăng xuất', async () => {
+  const d = await device(), p = d.p; await d.login(); await p.waitForSelector('.led');
+  await go(d, '#/tuan'); await p.fill('[data-body^=plan]', 'Đọc nốt'); await p.fill('[data-body^=review]', 'Ổn'); await p.locator('h1').first().click(); await p.click('[data-do=review]'); assert.equal(await p.getAttribute('[data-body^=review]', 'readonly'), ''); await p.click('[data-do=review]');
+  await go(d, '#/thang'); await p.click('[data-do=goal]'); await p.fill('dialog [name=title]', 'Đọc đều'); await p.selectOption('dialog [name=link]', { index: 1 }); await p.fill('dialog [name=target]', '4'); await p.click('dialog [type=submit]'); assert.match(await p.textContent('.goal'), /Đọc sách: 1\/4 lần/); await p.click('[data-goal]'); assert.ok(await p.isChecked('[data-goal]'));
+  await go(d, '#/nam'); assert.equal(await p.locator('.year a[title]').count(), 365);
+  await go(d, '#/note'); await p.click('[data-do=note]'); await p.fill('.title', 'Ý tưởng đẹp'); await p.fill('.tags', 'nhà, việc'); await p.click('.tiptap'); await p.keyboard.type('## Chào'); await p.keyboard.press('Enter'); await p.keyboard.type('đường xa'); assert.equal(await p.textContent('#notes span:text("Ý tưởng đẹp")'), 'Ý tưởng đẹp');
+  await p.fill('#q', 'duong'); assert.equal(await p.locator('#notes .line').count(), 1);
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-do=save]')]); assert.equal(fs.readFileSync(await dl.path(), 'utf8'), '# Ý tưởng đẹp\n\n#nhà #việc\n\n## Chào\n\nđường xa\n');
+  const id = await p.getAttribute('[data-do=trash]', 'data-id'); await p.click('[data-do=trash]'); await p.waitForSelector('#undo'); assert.equal(await p.locator(`[data-title="${id}"]`).count(), 0); await p.click('#undo'); assert.equal(await p.locator(`[data-title="${id}"]`).count(), 1);
+  await p.click('summary'); const [js] = await Promise.all([p.waitForEvent('download'), p.click('[data-do=json]')]); assert.ok(JSON.parse(fs.readFileSync(await js.path(), 'utf8')).some(r => r.kind === 'review'));
+  await p.click('[data-k=cover][data-v=tra]'); assert.equal(await p.getAttribute('html', 'data-cover'), 'tra');
+  d.online = false; await p.click('[data-do=logout]'); await p.waitForSelector('#say:has-text("chưa đăng xuất")'); d.online = true;
+  await p.click('[data-do=logout]'); await p.waitForSelector('.gate'); assert.equal((await db.query("select data->>'cover' c from items where id='setting:style'")).rows[0].c, 'tra');
+  await d.login('la@example.com'); await p.waitForSelector('.err:has-text("không phải chủ sổ")');
+  assert.deepEqual(d.errors, []); await d.c.close();
+});
+
+test('đồ uống: chạm để thêm, bớt được, hai máy cộng dồn; phần Claude ghi hoàn tác được', async () => {
+  const [a, b] = [await device(), await device()]; for (const d of [a, b]) { await d.login(); await d.p.waitForSelector('.drinks'); }
+  a.online = b.online = false; const tap = (d, k) => d.p.click(`[data-do=drink][data-k=${k}]:not(.less)`);
+  for (let i = 0; i < 5; i++) await tap(a, 'water'); for (let i = 0; i < 4; i++) await tap(b, 'water'); await tap(b, 'matcha'); await b.p.click('.less[data-k=matcha]'); assert.equal(await b.p.locator('.less[data-k=matcha]').count(), 0);
+  a.online = b.online = true; await a.sync(); await b.sync(); await a.sync();
+  for (const d of [a, b]) assert.match(await d.p.textContent('.drinks'), /Nước lọc9 −/);
+  const s = await a.p.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format());
+  await call(own, 0, [row('goal:nuoc', { title: 'Uống đủ nước', period: s.slice(0, 7), link: 'drink:water', target: 31, order: 9 }), row('progress:c1', { item: 'drink:soda', n: 2 }, { day: s, source: 'claude' })]);
+  await a.sync(); await a.p.waitForSelector('.slip:has-text("Claude ghi: 2 Nước ngọt")'); await a.p.click('.slip button'); assert.equal(await a.p.locator('.slip').count(), 0); await a.sync(); await b.sync(); assert.equal(await b.p.locator('.less[data-k=soda]').count(), 0);
+  await go(a, '#/thang'); assert.match(await a.p.textContent('#view'), /Đủ nước: 1\/31 ngày/);
+  assert.deepEqual([...a.errors, ...b.errors], []); await a.c.close(); await b.c.close();
+});
+
+test('mở được khi mất hẳn mạng', async () => {
+  const d = await device(); await d.login(); await d.p.waitForSelector('.energy'); await d.p.evaluate(() => navigator.serviceWorker.ready); await d.p.waitForTimeout(300);
+  d.online = false; await d.c.setOffline(true); await d.p.reload(); await d.p.waitForSelector('.energy');
+  assert.ok(await d.p.evaluate(async () => { await document.fonts.ready; return document.fonts.check('300 17px "Playwrite VN"') && document.fonts.check('300 90px Imbue'); })); await d.c.close();
+});
+
+test('không tràn ngang, chụp hình các trang', async () => {
+  // dữ liệu mẫu để nhìn
+  const have = await call(own, 0, []), hs = have.rows.filter(r => r.kind === 'habit' && !r.deleted).map(r => r.id), rowsX = [], t = new Date();
+  for (let i = 1; i < 45; i++) { const s = new Date(t - i * 864e5).toISOString().slice(0, 10); if (i % 3) rowsX.push(row('weight:' + s, { v: Math.round((53 - i % 7 / 10 + i / 60) * 10) / 10 }, { day: s })); if (i % 4) rowsX.push(row('study:' + s, { v: 15 * (1 + i % 6) }, { day: s })); rowsX.push(row('energy:' + s, { v: 1 + i % 5 }, { day: s })); if (i % 2) rowsX.push(row('diary:' + s, { body: ['Trời lạnh, đi bộ một vòng rồi về pha trà.', 'Họp dài nhưng xong được việc chính.'][i % 4 >> 1] }, { day: s })); for (const [k, h] of hs.entries()) if ((i + k) % 3) rowsX.push(row(`check:${h.slice(6)}:${s}`, { habit: h }, { day: s })); }
+  rowsX.push(row('course:sql', { title: 'Khóa SQL cơ bản', state: 'doing', total: 24, quotes: '', idea: '' }), row('book:x1', { title: 'Nhà giả kim', author: 'Paulo Coelho', state: 'todo', total: 228, quotes: '> Khi bạn khao khát điều gì, cả vũ trụ hợp sức.\n\nĐọc lại chương 2.', idea: 'Ghi ra một điều mình thật sự muốn.' }), row('goal:y', { title: 'Đọc 12 cuốn sách', period: '2026', link: '', target: 1, order: 1 }));
+  assert.deepEqual((await call(own, 0, rowsX)).rejected, []);
+  for (const [n, w, h, s] of [['phone', 390, 844, 'light'], ['ipad', 1180, 820, 'light'], ['ipadp', 820, 1180, 'dark'], ['small', 360, 740, 'dark']]) {
+    const d = await device({ viewport: { width: w, height: h }, colorScheme: s }); await d.p.goto(url); await d.shot(n + '-gate'); await d.login(); await d.p.waitForSelector('.led');
+    for (const v of ['ngay', 'tuan', 'thang', 'nam', 'theo-doi', 'thu-vien', 'thu-vien/book:x1', 'note', 'note/' + (await call(own, 0, [])).rows.find(r => r.kind === 'note' && r.data.title && !r.deleted).id]) { await go(d, '#/' + v); assert.ok(await d.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n} ${v} tràn ngang`); await d.shot(`${n}-${v.replace(/\W/g, '-').slice(0, 14)}`); }
+    assert.deepEqual(d.errors, []); await d.c.close();
+  }
+});
