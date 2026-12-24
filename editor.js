@@ -2,8 +2,8 @@
 import { Editor, Extension, StarterKit, Markdown, TaskList, TaskItem, Placeholder, Plugin, Decoration, DecorationSet } from './vendor.js';
 
 const BLOCKS = [
-  ['Chữ thường', c => c.setParagraph()], ['Tiêu đề', c => c.setHeading({ level: 2 })], ['Tiêu đề nhỏ', c => c.setHeading({ level: 3 })],
-  ['Việc cần nhớ', c => c.toggleTaskList()], ['Danh sách', c => c.toggleBulletList()], ['Danh sách số', c => c.toggleOrderedList()],
+  ['Đoạn văn', c => c.setParagraph()], ['Tiêu đề', c => c.setHeading({ level: 2 })], ['Tiêu đề nhỏ', c => c.setHeading({ level: 3 })],
+  ['Việc cần làm', c => c.toggleTaskList()], ['Danh sách', c => c.toggleBulletList()], ['Danh sách số', c => c.toggleOrderedList()],
   ['Trích dẫn', c => c.setBlockquote()], ['Đường kẻ', c => c.setHorizontalRule()]];
 const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 

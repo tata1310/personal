@@ -62,7 +62,7 @@ export function put(id, data, more = {}) {
   const old = rows.get(id), kind = id.slice(0, id.indexOf(':'));
   const r = { id, kind, day: null, status: 'final', rev: 0, base: null, ...old, source: 'tata', deleted: false, ...more, data: { ...old?.data, ...data } };
   rows.set(id, r);
-  persist([r]).catch(() => { status.err = 'Máy hết chỗ lưu, phần vừa ghi có thể mất'; emit('status'); });
+  persist([r]).catch(() => { status.err = 'Máy hết chỗ lưu, phần vừa ghi có thể mất. Dọn bớt bộ nhớ rồi ghi lại'; emit('status'); });
   chan?.postMessage([r]);
   later();
   return r;
@@ -107,7 +107,7 @@ async function run() {
       await persist(changed, true);
       if (changed.length) { chan?.postMessage(changed); emit('sync'); }
     }
-    status.err = status.rejected.size ? `${status.rejected.size} mục chưa đưa lên được` : ''; status.at = Date.now();
+    status.err = status.rejected.size ? `${status.rejected.size} mục chưa đồng bộ được` : ''; status.at = Date.now();
   } catch (e) {
     console.warn('sync', e);
     status.err = !navigator.onLine || /fetch|network|load failed/i.test(e.message) ? 'Đang mất mạng' : e.code === '42501' ? 'Tài khoản này không phải chủ sổ' : 'Chưa đồng bộ được';
@@ -123,8 +123,8 @@ export function watch() {
 /* ---------- Tài khoản ---------- */
 export async function login(email, password) {
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
-  if (error) return /fetch|network|load failed/i.test(error.message) ? 'Không có mạng. Đăng nhập lần đầu cần mạng.' : error.status === 400 ? 'Email hoặc mật khẩu chưa đúng.' : 'Chưa đăng nhập được, thử lại sau ít phút.';
-  if (meta.user && meta.user !== data.user.id) { await sb.auth.signOut({ scope: 'local' }); return 'Máy này đang giữ sổ của tài khoản khác.'; }
+  if (error) return /fetch|network|load failed/i.test(error.message) ? 'Đang mất mạng. Lần đầu đăng nhập cần có mạng.' : error.status === 400 ? 'Email hoặc mật khẩu chưa đúng.' : 'Chưa đăng nhập được, thử lại sau ít phút.';
+  if (meta.user && meta.user !== data.user.id) { await sb.auth.signOut({ scope: 'local' }); return 'Máy này đang giữ sổ của tài khoản khác. Đăng xuất tài khoản đó trước.'; }
   meta.user = data.user.id;
   await persist([], true);
   await sync();
