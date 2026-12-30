@@ -178,6 +178,9 @@ test('đồ uống: chạm để thêm, bớt được, hai máy cộng dồn; p
   await call(own, 0, [row('goal:nuoc', { title: 'Uống đủ nước', period: s.slice(0, 7), link: 'drink:water', target: 31, order: 9 }), row('progress:c1', { item: 'drink:soda', n: 2 }, { day: s, source: 'claude' })]);
   await a.sync(); await a.p.waitForSelector('.slip:has-text("Claude ghi: 2 Nước ngọt")'); await a.p.click('.slip button'); assert.equal(await a.p.locator('.slip').count(), 0); await a.sync(); await b.sync(); assert.equal(await b.p.locator('.less[data-k=soda]').count(), 0);
   await go(a, '#/thang'); assert.match(await a.p.textContent('#view'), /Đủ nước: 1\/31 ngày/);
+  await go(a, '#/theo-doi'); await tap(a, 'water'); assert.match(await a.p.textContent('.parts'), /Nước 10\/8/); assert.match(await a.p.textContent('.sums'), /1ngày đủ nước/);
+  await a.p.fill('textarea[data-body]', 'Viết từ Tổng quan'); await a.p.click('[data-do=arrange]'); await a.p.click('[data-block=drinks]'); await a.p.click('[data-do=up][data-k=ask]'); await a.p.click('[data-do=close]'); await a.sync();
+  await b.sync(); await go(b, '#/theo-doi'); assert.equal(await b.p.inputValue('textarea[data-body]'), 'Viết từ Tổng quan'); assert.equal(await b.p.locator('h2:has-text("Đã uống")').count(), 0);
   assert.deepEqual([...a.errors, ...b.errors], []); await a.c.close(); await b.c.close();
 });
 
