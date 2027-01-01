@@ -178,7 +178,7 @@ test('đồ uống: chạm để thêm, bớt được, hai máy cộng dồn; p
   await call(own, 0, [row('goal:nuoc', { title: 'Uống đủ nước', period: s.slice(0, 7), link: 'drink:water', target: 31, order: 9 }), row('progress:c1', { item: 'drink:soda', n: 2 }, { day: s, source: 'claude' })]);
   await a.sync(); await a.p.waitForSelector('.slip:has-text("Claude ghi: 2 Nước ngọt")'); await a.p.click('.slip button'); assert.equal(await a.p.locator('.slip').count(), 0); await a.sync(); await b.sync(); assert.equal(await b.p.locator('.less[data-k=soda]').count(), 0);
   await go(a, '#/thang'); assert.match(await a.p.textContent('#view'), /Đủ nước: 1\/31 ngày/);
-  await go(a, '#/theo-doi'); await a.p.click('.tiles .btn[data-k=water]'); assert.match(await a.p.textContent('.tiles'), /10\/8 ly, đã đủ/); assert.match(await a.p.textContent('.sums'), /1ngày đủ nước/);
+  await go(a, '#/theo-doi'); await a.p.click('.tiles .btn[data-k=water]'); assert.match(await a.p.textContent('.tiles'), /10\/8 lyĐã đủ/); assert.match(await a.p.textContent('.sums'), /1ngày đủ nước/);
   await a.p.fill('textarea[data-body]', 'Viết từ Tổng quan'); await a.p.click('[data-do=arrange]'); await a.p.click('[data-block=drinks]'); await a.p.click('[data-do=up][data-k=ask]'); await a.p.click('[data-do=close]'); await a.sync();
   await b.sync(); await go(b, '#/theo-doi'); assert.equal(await b.p.inputValue('textarea[data-body]'), 'Viết từ Tổng quan'); assert.equal(await b.p.locator('h2:has-text("Đã uống")').count(), 0);
   assert.deepEqual([...a.errors, ...b.errors], []); await a.c.close(); await b.c.close();
@@ -273,7 +273,7 @@ test('lịch trong ngày: đặt giờ, chạm để xong, dời việc trễ r�
   await p.click('.pill[data-id="habit:som"]'); assert.match(await p.textContent('.pill[data-id="habit:som"]'), /Đã xong/);
   await p.click('.loose .tag >> nth=0'); const name = await p.inputValue('dialog [name=name]'); await p.fill('dialog [name=at]', '21:15'); await p.fill('dialog [name=mins]', '45'); await p.check('dialog [name=color][value="5"]', { force: true }); await p.click('dialog [type=submit]');
   const pill = p.locator('.pill').filter({ hasText: name }); assert.match(await pill.textContent(), /21:15 đến 22:00|Đã xong/); assert.match(await pill.getAttribute('style'), /--c5/);
-  const z = () => p.textContent('.tiles > div:nth-child(3) p'), old = await z(); await p.click('[data-do=sleep][data-n="30"]'); assert.notEqual(await z(), old);
+  const z = () => p.textContent('.rope > div:nth-child(3) p'), old = await z(); await p.click('[data-do=sleep][data-n="30"]'); assert.notEqual(await z(), old);
   const bg = () => p.evaluate(() => getComputedStyle(document.querySelector('.ask')).color), night = await bg(); await p.click('.flip'); assert.notEqual(await bg(), night);
   await d.sync(); assert.equal(await d.pending(), 0); assert.deepEqual(d.errors, []); await d.c.close();
 });
