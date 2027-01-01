@@ -447,10 +447,10 @@ function render(pop) {
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).backgroundColor;
   const kind = ZOOM.includes(route.v) ? 'book' : BOARD.includes(route.v) || route.v === 'hoc' && !get(route.a) ? 'board' : 'pane';
   document.title = route.v === 'theo-doi' ? 'Tata’s Planner' : `${TABS[route.v][1]} · Tata’s Planner`;
-  $('app').innerHTML = `<button class="btn skip" data-do="skip">Tới nội dung</button><aside><a class="brand" href="#/theo-doi">${TATA('vm2')}’s Planner</a><nav class="marks" aria-label="Các mục">${tab('theo-doi')}${lich()}${MARKS.map(v => tab(v)).join('')}</nav><button class="flip" data-do="flip">${dark() ? SUN : DARK}<span>${dark() ? 'Nền sáng' : 'Nền tối'}</span></button></aside>
+  $('app').innerHTML = `<button class="btn skip" data-do="skip">Tới nội dung</button><aside><a class="brand" href="#/theo-doi">${TATA('vm2')}’s Planner</a><nav class="marks" aria-label="Các mục">${tab('theo-doi')}${lich()}${MARKS.map(v => tab(v)).join('')}</nav><button class="flip" data-do="flip">${dark() ? SUN : DARK}<span>${dark() ? 'Nền sáng' : 'Nền tối'}</span></button><button class="flip" data-do="settings">${svg('v:settings-cog')}<span>Cài đặt</span></button></aside>
 <div class="body"><div class="top">${kind === 'book' ? zoom() : ''}<button class="ask" data-do="quickly"><span>Ghi nhanh, ví dụ: đọc 20 trang</span><b>Ghi</b></button></div>
 <div id="view" tabindex="-1" data-v="${route.v}" data-kind="${kind}" data-leaf="${leaf}" style="--sec:var(--c${TINT[route.v]})" class="${route.a && (route.v === 'note' || route.v === 'thu-vien') ? 'open' : ''}">${V[route.v]()}</div>
-<footer class="row"><p class="quiet" id="status">${esc(statusText())}</p><button class="act" data-do="settings">Cài đặt</button></footer></div>
+<footer class="row"><p class="quiet" id="status">${esc(statusText())}</p></footer></div>
 <nav class="phone" aria-label="Điều hướng">${tab('theo-doi')}${lich()}<button class="plus" data-do="quickly" aria-label="Ghi nhanh">${PLUS}</button>${tab('hoc')}<button data-do="more" ${MARKS.slice(1).includes(route.v) ? 'aria-current="page"' : ''}>${ic('more')}Khác</button></nav>`;
   const strip = document.querySelector('.day'); if (strip) strip.scrollLeft = scrolled ?? (nowMin() / 60 - 7) * strip.scrollWidth / 17;
   if (pulled) document.querySelector('.tiles')?.scrollTo({ left: pulled, behavior: 'instant' });
