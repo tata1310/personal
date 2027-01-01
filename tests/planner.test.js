@@ -17,7 +17,7 @@ before(async () => {
   for (const f of ['tests/setup.sql', ...fs.readdirSync(root + 'supabase/migrations').sort().map(f => 'supabase/migrations/' + f)]) await db.query(fs.readFileSync(root + f, 'utf8'));
   await db.query('insert into private.owner (email) values ($1)', [ME]);
   const headers = JSON.parse(fs.readFileSync(root + 'vercel.json')).headers[0].headers, type = { js: 'text/javascript', css: 'text/css', html: 'text/html', woff2: 'font/woff2', png: 'image/png' };
-  web = http.createServer((q, r) => { const f = root + (q.url === '/' ? 'index.html' : q.url.slice(1).split('?')[0]); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } for (const h of headers) r.setHeader(h.key, h.value); r.setHeader('etag', build); r.setHeader('content-type', type[f.split('.').pop()] || 'application/json'); r.end(fs.readFileSync(f)); }).listen(0);
+  web = http.createServer((q, r) => { const f = root + (q.url.slice(1).split('?')[0] || 'index.html'); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } for (const h of headers) r.setHeader(h.key, h.value); r.setHeader('etag', build); r.setHeader('content-type', type[f.split('.').pop()] || 'application/json'); r.end(fs.readFileSync(f)); }).listen(0);
   url = `http://localhost:${web.address().port}/`;
   browser = await chromium.launch();
 });
@@ -45,6 +45,7 @@ async function device(opt = {}) {
       const e = x => Buffer.from(JSON.stringify(x)).toString('base64url'), email = b.email || ME;
       return json(200, { access_token: `${e({ alg: 'HS256', typ: 'JWT' })}.${e({ sub: email, email, exp: Date.now() / 1000 + 3600 | 0 })}.c2ln`, token_type: 'bearer', expires_in: 3600, refresh_token: 'r', user: { id: email, email, aud: 'authenticated' } });
     }
+    if (q.url().includes('/auth/v1/authorize')) { const to = new URL(q.url()).searchParams.get('redirect_to'); return r.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(to + (d.google || '?code=abc'))})</script>` }); }
     if (q.url().endsWith('/rpc/sync')) {
       const b = q.postDataJSON(), claims = JSON.parse(Buffer.from(q.headers().authorization.split('.')[1], 'base64url'));
       try { const x = await call(claims, b.p_since, b.p_rows); if (d.drop) { d.drop = false; return r.abort(); } return json(200, x); } catch (e) { return json(e.code === '42501' ? 403 : 400, { code: e.code, message: e.message }); }
@@ -104,6 +105,13 @@ test('phím tắt sức khỏe: gộp theo ngày, ngủ không đếm trùng, s�
   const d = await device(); await d.login(); await d.p.waitForSelector('.health'); assert.match(await d.p.textContent('.health'), /1\.234 bước.*3 giờ/s);
   await go(d, '#/theo-doi'); assert.match(await d.p.textContent('#view'), /Bước chân.*Trung bình/s); assert.deepEqual(d.errors, []);
   await db.query('delete from public.metrics');
+});
+
+test('đăng nhập bằng Google', async () => {
+  const d = await device(), p = d.p; d.google = '?error=access_denied&error_description=Signups+not+allowed';
+  await p.goto(url); await p.click('text=Đăng nhập bằng Google'); await p.waitForSelector('.err:has-text("không phải chủ sổ")'); assert.equal(new URL(p.url()).search, ''); await d.shot('google');
+  d.google = ''; await p.click('text=Đăng nhập bằng Google'); await p.waitForSelector('[data-v=theo-doi] h1'); assert.equal(new URL(p.url()).search, '');
+  await p.reload(); await p.waitForSelector('[data-v=theo-doi] h1'); assert.deepEqual(d.errors, []);
 });
 
 test('ghi một ngày lúc mất mạng trên điện thoại, mở Mac thấy đủ', async () => {

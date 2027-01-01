@@ -5,7 +5,7 @@ import { createClient } from './vendor.js';
 export const rows = new Map();
 const meta = { since: 0, user: '' };
 export const status = { err: '', at: 0, busy: false, rejected: new Map() };
-export const sb = createClient(API, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+export const sb = createClient(API, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'pkce' } });
 
 /* ---------- Trộn ---------- */
 const canon = v => JSON.stringify(v ?? null, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x);
@@ -126,6 +126,24 @@ export function watch() {
 export async function login(email, password) {
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
   if (error) return /fetch|network|load failed/i.test(error.message) ? 'Đang mất mạng. Lần đầu đăng nhập cần có mạng.' : error.status === 400 ? 'Email hoặc mật khẩu chưa đúng.' : 'Chưa đăng nhập được, thử lại sau ít phút.';
+  return enter(data);
+}
+// Google: rời trang sang Google, xong quay về kèm ?code.
+export async function google() {
+  if (!navigator.onLine) return 'Đang mất mạng. Lần đầu đăng nhập cần có mạng.';
+  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/', queryParams: { prompt: 'select_account' } } });
+  return error && 'Chưa mở được trang Google, thử lại sau ít phút.';
+}
+export async function back() {
+  const q = new URLSearchParams(location.search), code = q.get('code'), no = q.get('error');
+  if (!code && !no) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  if (meta.user) return;
+  if (no) return /signup|sign up/i.test(q.get('error_description')) ? 'Tài khoản Google này không phải chủ sổ.' : 'Chưa đăng nhập bằng Google được, thử lại nhé.';
+  const { data, error } = await sb.auth.exchangeCodeForSession(code);
+  return error ? 'Chưa đăng nhập bằng Google được, thử lại nhé.' : enter(data);
+}
+async function enter(data) {
   if (meta.user && meta.user !== data.user.id) { await sb.auth.signOut({ scope: 'local' }); return 'Máy này đang giữ sổ của tài khoản khác. Đăng xuất tài khoản đó trước.'; }
   meta.user = data.user.id;
   await persist([], true);
