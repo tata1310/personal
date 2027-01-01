@@ -1,6 +1,6 @@
 import { ICONS } from './icons.js';
 import { makeEditor } from './editor.js';
-import { open, rows, get, put, remove, list, onChange, sync, watch, status, pending, user, login, logout } from './store.js';
+import { open, rows, get, put, remove, list, onChange, sync, watch, status, pending, user, login, google, back, logout } from './store.js';
 
 /* ---------- Ngày tháng: luôn theo giờ Việt Nam ---------- */
 const vn = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -684,15 +684,16 @@ addEventListener('resize', () => document.querySelectorAll('textarea[data-body]'
 addEventListener('hashchange', () => { const p = route; route = parse(); if (p.v !== route.v) leaf = 0; if (!user()) return; document.activeElement?.blur?.(); render(); if (p.v !== route.v || p.a !== route.a) $('view').classList.add('turn'); if (p.v !== route.v || route.v === 'note' || route.v === 'thu-vien') scrollTo(0, 0); });
 
 /* ---------- Mở sổ ---------- */
-function gate() {
-  $('app').innerHTML = `<div class="book gate"><form class="page"><h1>Tata’s Planner</h1><label class="field">Email<input name="email" type="email" autocomplete="username" required></label><label class="field">Mật khẩu<input name="password" type="password" autocomplete="current-password" required></label><p class="err" role="alert"></p><button class="btn">Mở sổ</button></form></div>`;
-  document.querySelector('.gate form').onsubmit = async e => { e.preventDefault(); const f = e.target, b = f.querySelector('button'); b.disabled = true; f.querySelector('.err').textContent = ''; const why = await login(f.email.value.trim(), f.password.value); b.disabled = false; if (why) f.querySelector('.err').textContent = why; else start(); };
+function gate(why = '') {
+  $('app').innerHTML = `<div class="book gate"><form class="page"><h1>Tata’s Planner</h1><button type="button" class="google"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.500 0 6.700 1.200 9.200 3.600l6.900-6.900C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.200C12.400 13.700 17.700 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.600c0-1.600-.2-3.100-.4-4.600H24v9h12.900c-.6 3-2.200 5.500-4.800 7.200l7.700 6C44.400 38 47 31.800 47 24.600z"/><path fill="#FBBC05" d="M10.500 28.600a14.500 14.500 0 0 1 0-9.200l-8-6.200a24 24 0 0 0 0 21.600z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>Đăng nhập bằng Google</button><p class="quiet">Hoặc dùng email và mật khẩu</p><label class="field">Email<input name="email" type="email" autocomplete="username" required></label><label class="field">Mật khẩu<input name="password" type="password" autocomplete="current-password" required></label><p class="err" role="alert">${esc(why)}</p><button class="btn">Mở sổ</button></form></div>`;
+  document.querySelector('.gate form').onsubmit = async e => { e.preventDefault(); const f = e.target, b = f.querySelector('.btn'); b.disabled = true; f.querySelector('.err').textContent = ''; const why = await login(f.email.value.trim(), f.password.value); b.disabled = false; if (why) f.querySelector('.err').textContent = why; else start(); };
+  document.querySelector('.google').onclick = async () => { const why = await google(); if (why) document.querySelector('.gate .err').textContent = why; };
 }
 let shown = today();
 function start() { route = parse(); render(); watch(); document.fonts?.ready.then(() => document.querySelectorAll('textarea[data-body]').forEach(grow));
   // Để mở qua đêm: trang "hôm nay" tự sang ngày mới.
   setInterval(() => { if (today() !== shown) { shown = today(); if (!typing(document.activeElement)) render(); } }, 60000); }
-try { await open(); user() ? start() : gate(); }
+try { await open(); const why = await back(); user() ? start() : gate(why); }
 catch (e) { console.error(e); $('app').innerHTML = '<div class="book gate"><div class="page"><h1>Chưa mở được sổ</h1><p>Trình duyệt này không cho lưu dữ liệu trên máy. Thử tắt chế độ duyệt riêng tư rồi tải lại trang.</p></div></div>'; }
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js');
 // Chuyển ngày không tải lại trang, nên tab mở sẵn sẽ chạy mãi bản cũ. Quay lại tab thì so dấu file trên máy chủ, khác thì tải lại, trừ khi đang gõ dở.
