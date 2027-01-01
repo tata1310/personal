@@ -11,7 +11,9 @@ export const sb = createClient(API, KEY, { auth: { persistSession: true, autoRef
 const canon = v => JSON.stringify(v ?? null, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x);
 const same = (a, b) => canon(a) === canon(b);
 const content = r => r && { day: r.day ?? null, data: r.data, source: r.source, status: r.status, deleted: !!r.deleted };
-export const dirty = r => !r.base || !same(content(r), content(r.base));
+// Mỗi lần ghi là một dòng mới, không sửa dòng cũ, nên nhớ kết quả so sánh được. Không nhớ thì gõ mỗi chữ phải so lại cả sổ.
+const checked = new WeakMap();
+export const dirty = r => { let d = checked.get(r); if (d === undefined) checked.set(r, d = !r.base || !same(content(r), content(r.base))); return d; };
 const TEXT = ['body', 'quotes', 'idea'];
 // Hai máy cùng sửa một đoạn chữ: giữ cả hai, không bỏ câu nào.
 const both = (mine, theirs) => mine.includes(theirs) ? mine : theirs.includes(mine) ? theirs : `${theirs}\n\n---\n\nBản ghi trên máy khác:\n\n${mine}`;
