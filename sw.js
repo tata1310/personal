@@ -1,6 +1,6 @@
 // Mở được khi mất mạng. Đổi số ở CACHE mỗi lần sửa danh sách FILES.
 const CACHE = 'planner-v8';
-const FONTS = ['inter-tight-latin-wght-normal', 'inter-tight-vietnamese-wght-normal', 'playwrite-vn-fallback-wght-normal'];
+const FONTS = ['quicksand-latin-wght-normal', 'quicksand-vietnamese-wght-normal', 'playfair-display-latin-wght-normal', 'playfair-display-vietnamese-wght-normal', 'playwrite-vn-fallback-wght-normal'];
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'store.js', 'editor.js', 'vendor.js', 'icons.js', 'config.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', ...FONTS.map(f => `fonts/${f}.woff2`)];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));

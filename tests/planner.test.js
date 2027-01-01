@@ -178,7 +178,7 @@ test('đồ uống: chạm để thêm, bớt được, hai máy cộng dồn; p
   await call(own, 0, [row('goal:nuoc', { title: 'Uống đủ nước', period: s.slice(0, 7), link: 'drink:water', target: 31, order: 9 }), row('progress:c1', { item: 'drink:soda', n: 2 }, { day: s, source: 'claude' })]);
   await a.sync(); await a.p.waitForSelector('.slip:has-text("Claude ghi: 2 Nước ngọt")'); await a.p.click('.slip button'); assert.equal(await a.p.locator('.slip').count(), 0); await a.sync(); await b.sync(); assert.equal(await b.p.locator('.less[data-k=soda]').count(), 0);
   await go(a, '#/thang'); assert.match(await a.p.textContent('#view'), /Đủ nước: 1\/31 ngày/);
-  await go(a, '#/theo-doi'); await a.p.click('.tiles .btn[data-k=water]'); assert.match(await a.p.textContent('.tiles'), /10\/8 lyĐã đủ/); assert.match(await a.p.textContent('.sums'), /1ngày đủ nước/);
+  await go(a, '#/theo-doi'); await a.p.click('.tiles .btn[data-k=water]'); assert.match(await a.p.textContent('.tiles'), /5\.000 mlĐã đủ, 10\/4 cốc/); assert.match(await a.p.textContent('.sums'), /1ngày đủ nước/);
   await a.p.fill('textarea[data-body]', 'Viết từ Tổng quan'); await a.p.click('[data-do=arrange]'); await a.p.click('[data-block=drinks]'); await a.p.click('[data-do=up][data-k=ask]'); await a.p.click('[data-do=close]'); await a.sync();
   await b.sync(); await go(b, '#/theo-doi'); assert.equal(await b.p.inputValue('textarea[data-body]'), 'Viết từ Tổng quan'); assert.equal(await b.p.locator('h2:has-text("Đã uống")').count(), 0);
   assert.deepEqual([...a.errors, ...b.errors], []); await a.c.close(); await b.c.close();
@@ -211,7 +211,7 @@ test('ghi nhanh: một câu chia đúng chỗ, hoàn tác được; mục tiêu 
   const m = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 7);
   await call(own, 0, [row('goal:nhanh', { title: 'Thi bằng lái', period: m, link: '', order: 99 })]); await d.sync(); await go(d, '#/ngay'); assert.match(await p.textContent('#view'), /Mục tiêu đang làm.*Thi bằng lái/s);
   const kg = await p.textContent('#wout');
-  await p.click('.top [data-do=quickly]'); await p.fill('#qi', '61,3 kg, uống 2 ly matcha, mua nước cam'); assert.match(await p.textContent('#qout'), /Cân nặng61,3 kg.*Đồ uống2 matcha.*Ghi chúmua nước cam/s);
+  await p.click('.top [data-do=quickly]'); await p.fill('#qi', '61,3 kg, uống 2 ly matcha, uống 1,5 lít nước, 750ml nước, mua nước cam'); assert.match(await p.textContent('#qout'), /Cân nặng61,3 kg.*Đồ uống2 matcha.*Đồ uống1\.500 ml nước.*Đồ uống750 ml nước.*Ghi chúmua nước cam/s);
   await p.click('dialog [type=submit]'); assert.equal(await p.textContent('#wout'), '61,3'); assert.match(await p.textContent('.ProseMirror'), /mua nước cam/);
   await p.click('#undo'); assert.equal(await p.textContent('#wout'), kg); assert.doesNotMatch(await p.textContent('#view'), /mua nước cam/);
   assert.deepEqual(d.errors, []); await d.c.close();
