@@ -7,7 +7,7 @@ Repo này công khai: chỉ chứa code, không để dữ liệu, email hay kh�
 | File | Vai trò |
 |---|---|
 | `store.js` | Dữ liệu trên máy (IndexedDB), đồng bộ, trộn khi hai máy cùng sửa, đăng nhập |
-| `app.js` | Các mục: Trang chủ, Nhật ký (Ngày, Tuần, Tháng, Năm), Học tập, Thói quen, Sức khỏe, Mục tiêu, Thư viện, Ghi chú |
+| `app.js` | Các mục: Trang chủ, Nhật ký (Ngày, Tuần, Tháng, Năm), Học tập, Thói quen, Sức khỏe, Tài chính, Mục tiêu, Thư viện, Ghi chú |
 | `editor.js` | Trình soạn note (TipTap), lưu bằng Markdown |
 | `vendor.js` | TipTap và supabase-js đóng gói sẵn. Tạo lại: `cd tools && npm i && npm run vendor` |
 | `sw.js` | Mở được khi mất mạng. Đổi số `CACHE` khi sửa danh sách file |

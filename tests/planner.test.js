@@ -235,6 +235,24 @@ test('học tập: thêm khóa có lịch, ghi buổi học cộng giờ, số b
   assert.deepEqual(d.errors, []); await d.c.close();
 });
 
+test('tài chính: kế hoạch lặp theo tháng, ghi góp cộng vào kế hoạch, sửa, hoàn tác, ghi nhanh', async () => {
+  const d = await device(), p = d.p, y = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 4), m = +new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(5, 7);
+  await d.login(ME, 'dung', ''); await p.waitForSelector('[data-v=theo-doi] h1'); await go(d, '#/tai-chinh');
+  const get = f => p.evaluate(async f => { const s = await import('./store.js'); return f === 'goal' ? s.list('goal').filter(g => g.data.save).map(g => [g.data.period, g.data.save, g.data.target]).sort() : s.list('progress').filter(r => r.data.item === 'money').map(r => [r.data.how, r.data.n, r.data.qty, !!r.data.of]).sort(); }, f);
+  await p.click('.months12 > div:nth-child(1) [data-do=saving]'); await p.fill('dialog [name=sum]', 'năm triệu'); await p.click('dialog [type=submit]'); assert.match(await p.textContent('.err'), /5 triệu/);
+  await p.fill('dialog [name=sum]', '1tr5'); await p.selectOption('dialog [name=every]', '2'); await p.click('dialog [type=submit]');
+  assert.deepEqual(await get('goal'), [1, 3, 5, 7, 9, 11].map(k => [`${y}-${String(k).padStart(2, '0')}`, 'vang', 15e5]));
+  await p.click(`.months12 > div:nth-child(${m}) .act`); await p.selectOption('dialog [name=save]', 'tietkiem'); await p.fill('dialog [name=sum]', '3.000.000'); await p.click('dialog [type=submit]');
+  const box = p.locator('.saving').filter({ hasText: 'Gửi tiết kiệm' });
+  await box.locator('.act').click(); assert.equal(await p.inputValue('dialog [name=n]'), '3.000.000'); assert.ok(await p.locator('dialog [name=qty]').isHidden()); await p.fill('dialog [name=n]', '500k'); await p.click('dialog [type=submit]');
+  assert.match(await box.textContent(), /500.000 đ \/ 3 triệu/); await p.click('#undo'); assert.match(await box.textContent(), /0 đ \/ 3 triệu/);
+  await box.locator('.act').click(); await p.click('dialog [type=submit]'); assert.match(await box.textContent(), /Đã đủ 3 triệu/);
+  await p.click('.btn[data-do=pay]'); await p.selectOption('dialog [name=of]', 'vang|'); await p.fill('dialog [name=n]', '7,5 triệu'); await p.fill('dialog [name=qty]', '0,5'); await p.click('dialog [type=submit]');
+  assert.deepEqual(await get('progress'), [['tietkiem', 3e6, 0, true], ['vang', 75e5, .5, false]]); assert.match(await p.textContent('#view'), /Cả năm.*10,5 triệu.*0,5 chỉ/s);
+  await p.click('.top [data-do=quickly]'); await p.fill('#qi', 'gửi tiết kiệm 2 triệu'); assert.match(await p.textContent('#qout'), /Tài chínhgửi tiết kiệm 2 triệu/); await p.click('dialog [type=submit]'); assert.match(await box.textContent(), /Đã đủ 5 triệu/);
+  await d.sync(); assert.equal(await d.pending(), 0); assert.deepEqual(d.errors, []); await d.c.close();
+});
+
 test('lịch trong ngày: đặt giờ, chạm để xong, dời việc trễ rồi hoàn tác; ghi giấc ngủ; đổi nền', async () => {
   await call(own, 0, [row('habit:som', { name: 'Dậy sớm', goal: 7, icon: 'm:sun', order: 60, at: '00:00', mins: 5 })]);
   const d = await device(), p = d.p; await d.login(ME, 'dung', ''); await p.waitForSelector('.pill[data-id="habit:som"]');
@@ -273,7 +291,7 @@ test('không tràn ngang, chụp hình các trang', async () => {
   assert.deepEqual((await call(own, 0, rowsX)).rejected, []);
   for (const [n, w, h, s] of [['phone', 390, 844, 'light'], ['ipad', 1180, 820, 'light'], ['ipadp', 820, 1180, 'dark'], ['small', 360, 740, 'dark']]) {
     const d = await device({ viewport: { width: w, height: h }, colorScheme: s }); await d.p.goto(url); await d.shot(n + '-gate'); await d.login(); await d.p.waitForSelector('.led');
-    for (const v of ['ngay', 'tuan', 'thang', 'nam', 'muc-tieu', 'theo-doi', 'hoc', 'hoc/course:sql', 'thoi-quen', 'suc-khoe', 'thu-vien', 'thu-vien/book:x1', 'note', 'note/' + (await call(own, 0, [])).rows.find(r => r.kind === 'note' && r.data.title && !r.deleted).id]) { await go(d, '#/' + v); assert.ok(await d.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n} ${v} tràn ngang`); await d.shot(`${n}-${v.replace(/\W/g, '-').slice(0, 14)}`); }
+    for (const v of ['ngay', 'tuan', 'thang', 'nam', 'muc-tieu', 'theo-doi', 'hoc', 'hoc/course:sql', 'thoi-quen', 'suc-khoe', 'tai-chinh', 'thu-vien', 'thu-vien/book:x1', 'note', 'note/' + (await call(own, 0, [])).rows.find(r => r.kind === 'note' && r.data.title && !r.deleted).id]) { await go(d, '#/' + v); assert.ok(await d.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n} ${v} tràn ngang`); await d.shot(`${n}-${v.replace(/\W/g, '-').slice(0, 14)}`); }
     assert.deepEqual(d.errors, []); await d.c.close();
   }
 });
