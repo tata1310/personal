@@ -51,7 +51,7 @@ async function device(opt = {}) {
     }
     return json(200, {});
   });
-  d.login = async (email = ME, pw = 'dung') => { await p.goto(url); await p.fill('[name=email]', email); await p.fill('[name=password]', pw); await p.click('text=Mở sổ'); };
+  d.login = async (email = ME, pw = 'dung', at = '#/ngay') => { await p.goto(url + at); await p.fill('[name=email]', email); await p.fill('[name=password]', pw); await p.click('text=Mở sổ'); };
   d.sync = async () => { await p.evaluate(async () => { const s = await import('./store.js'); await s.sync(); await s.sync(); }); await p.waitForTimeout(80); };
   d.pending = () => p.evaluate(async () => (await import('./store.js')).pending());
   d.shot = async n => { if (SHOTS) { await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(250); await p.screenshot({ path: `${SHOTS}/${n}.png`, fullPage: true }); } };
@@ -109,7 +109,7 @@ test('phím tắt sức khỏe: gộp theo ngày, ngủ không đếm trùng, s�
 test('ghi một ngày lúc mất mạng trên điện thoại, mở Mac thấy đủ', async () => {
   const a = await device({ viewport: { width: 390, height: 844 } });
   await a.login(ME, 'sai'); await a.p.waitForSelector('.err:has-text("chưa đúng")');
-  await a.login(); await a.p.waitForSelector('text=Thói quen');
+  await a.login(); await a.p.waitForSelector('h2:has-text("Thói quen")');
   a.online = false;
   await a.p.click('[data-do=quick] >> nth=0'); await a.p.click('[data-do=quick], [data-do=habit][data-id=""]');
   await a.p.fill('dialog [name=name]', 'Uống nước <b>'); await a.p.selectOption('dialog [name=goal]', '7'); await a.p.click('dialog .grid label >> nth=11'); await a.p.click('dialog [type=submit]');
@@ -217,6 +217,24 @@ test('ghi nhanh: một câu chia đúng chỗ, hoàn tác được; mục tiêu 
   assert.deepEqual(d.errors, []); await d.c.close();
 });
 
+test('học tập: thêm khóa có lịch, ghi buổi học cộng giờ, số bài và đánh dấu thói quen, hoàn tác được', async () => {
+  const s = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }), last = s.slice(0, 4) + '-12-31';
+  await call(own, 0, [row('habit:trung', { name: 'Tiếng Trung', goal: 7, icon: 'v:edit-pen-write-paper', order: 50 })]);
+  const d = await device(), p = d.p; await d.login(ME, 'dung', ''); await p.waitForSelector('[data-v=theo-doi] h1'); await go(d, '#/hoc');
+  await p.click('[data-do=item][data-kind=course]'); await p.fill('dialog [name=title]', 'Pinyin'); await p.fill('dialog [name=total]', '17'); await p.fill('dialog [name=url]', 'javascript:alert(1)'); await p.$eval('dialog form', f => f.noValidate = true); await p.click('dialog [type=submit]'); assert.match(await p.textContent('.err'), /https/);
+  await p.fill('dialog [name=url]', 'https://example.com/k'); await p.selectOption('dialog [name=habit]', 'habit:trung'); await p.fill('dialog [name=start]', last); await p.fill('dialog [name=due]', '2020-01-01'); await p.click('dialog [type=submit]'); assert.match(await p.textContent('.err'), /sau ngày bắt đầu/);
+  await p.fill('dialog [name=start]', s); await p.fill('dialog [name=due]', last); await p.click('dialog [type=submit]');
+  const box = p.locator('.page > div:has(> .days)').filter({ hasText: 'Pinyin' }); assert.match(await box.textContent(), /Tiếng Trung0\/7.*bài 0\/17.*Còn 17 bài.*Mở khóa học/s); assert.match(await p.textContent('.gantt'), /Pinyin/);
+  const mins = () => p.evaluate(async () => (await import('./store.js')).list('progress').filter(r => r.data.item === 'hoc').reduce((n, r) => n + r.data.n, 0));
+  await box.locator('text=Ghi buổi học').click(); await p.fill('dialog [name=n]', '25'); await p.fill('dialog [name=more]', '2'); await p.fill('dialog [name=note]', 'Bốn thanh'); await p.click('dialog [type=submit]');
+  assert.match(await box.textContent(), /1\/7.*bài 2\/17/s); assert.match(await p.textContent('#view'), /25 phút.*Bốn thanh/s); assert.equal(await mins(), 25);
+  await p.click('#undo'); assert.match(await box.textContent(), /0\/7.*bài 0\/17/s); assert.equal(await mins(), 0);
+  await box.locator('text=Ghi buổi ôn').click(); await p.click('dialog [type=submit]'); assert.match(await box.textContent(), /1\/7.*bài 0\/17/s); assert.equal(await mins(), 10);
+  await p.click('.line:has-text("Ôn Tiếng Trung")'); await p.fill('dialog [name=n]', '15'); await p.click('dialog [type=submit]'); assert.equal(await mins(), 15);
+  await d.sync(); assert.equal(await d.pending(), 0); await go(d, '#/thu-vien/' + await p.evaluate(async () => (await import('./store.js')).list('course').find(c => c.data.title === 'Pinyin').id)); assert.match(await p.textContent('h1'), /Pinyin/);
+  assert.deepEqual(d.errors, []); await d.c.close();
+});
+
 test('quay lại tab: có bản mới thì tải lại, đang gõ dở hay mất mạng thì để yên', async () => {
   const d = await device(), p = d.p; await d.login(); await p.waitForSelector('.weight'); await go(d, '#/ngay/2020-01-02'); await p.waitForLoadState('networkidle');
   const back = async () => { await p.evaluate(() => { window.old = true; document.dispatchEvent(new Event('visibilitychange')); }); await p.waitForTimeout(600); return p.evaluate(() => !window.old); };
@@ -242,7 +260,7 @@ test('không tràn ngang, chụp hình các trang', async () => {
   assert.deepEqual((await call(own, 0, rowsX)).rejected, []);
   for (const [n, w, h, s] of [['phone', 390, 844, 'light'], ['ipad', 1180, 820, 'light'], ['ipadp', 820, 1180, 'dark'], ['small', 360, 740, 'dark']]) {
     const d = await device({ viewport: { width: w, height: h }, colorScheme: s }); await d.p.goto(url); await d.shot(n + '-gate'); await d.login(); await d.p.waitForSelector('.led');
-    for (const v of ['ngay', 'tuan', 'thang', 'nam', 'muc-tieu', 'theo-doi', 'thu-vien', 'thu-vien/book:x1', 'note', 'note/' + (await call(own, 0, [])).rows.find(r => r.kind === 'note' && r.data.title && !r.deleted).id]) { await go(d, '#/' + v); assert.ok(await d.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n} ${v} tràn ngang`); await d.shot(`${n}-${v.replace(/\W/g, '-').slice(0, 14)}`); }
+    for (const v of ['ngay', 'tuan', 'thang', 'nam', 'muc-tieu', 'theo-doi', 'hoc', 'hoc/course:sql', 'thoi-quen', 'suc-khoe', 'thu-vien', 'thu-vien/book:x1', 'note', 'note/' + (await call(own, 0, [])).rows.find(r => r.kind === 'note' && r.data.title && !r.deleted).id]) { await go(d, '#/' + v); assert.ok(await d.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n} ${v} tràn ngang`); await d.shot(`${n}-${v.replace(/\W/g, '-').slice(0, 14)}`); }
     assert.deepEqual(d.errors, []); await d.c.close();
   }
 });
