@@ -40,8 +40,8 @@ const grow = e => { e.style.height = 'auto'; e.style.height = e.scrollHeight + '
 const STYLE = { mode: [['toi', 'Tối'], ['sang', 'Sáng'], ['may', 'Theo máy']], cover: [['suong', 'Mận chín', '#f6b3c8,#6b2c4c'], ['tim', 'Việt quất', '#c9b8f2,#43316e'], ['dao', 'Nắng đào', '#f9bd9f,#7a3d2a'], ['troi', 'Trời đêm', '#a5d5ee,#22446b'], ['tra', 'Trà xanh', '#a5dcc3,#21513f']], paper: [['ke', 'Kẻ ngang'], ['cham', 'Chấm'], ['tron', 'Trơn']], hand: [['in', 'Chữ in'], ['tay', 'Chữ tay']], icon: [['v', 'Vẽ tay'], ['m', 'Mũm mĩm']] };
 const LEGEND = { mode: 'Nền', cover: 'Màu sổ', paper: 'Giấy', hand: 'Kiểu chữ', icon: 'Icon' };
 const style = k => { const v = get('setting:style')?.data[k]; return STYLE[k].some(([x]) => x === v) ? v : STYLE[k][0][0]; };
-const IC = { v: { home: 'home', study: 'book-flip-page', habit: 'task-list-clipboard-check', health: 'weight', track: 'analytics-graph-line-triple', lib: 'book-library-shelf-1', note: 'notes-quill', year: 'time-hourglass-triangle', month: 'calendar-grid', week: 'notes-book-1', day: 'calendar-date', more: 'notes-book', book: 'book-bookmark', course: 'learning-programming-book', hours: 'time-stopwatch', goal: 'focus-frame-target-1', money: 'saving-piggy-bank' },
-  m: { home: 'home-1', study: 'graduation-cap', habit: 'task-list-edit', health: 'weight', track: 'graph-bar-increase', lib: 'bookmark', note: 'notepad-text', year: 'sun', month: 'calendar-mark', week: 'calendar-check', day: 'calendar-heart', more: 'multiple-stars', book: 'book-1', course: 'global-learning', hours: 'hourglass', goal: 'target-3', money: 'piggy-bank' } };
+const IC = { v: { home: 'home', study: 'book-flip-page', habit: 'task-list-clipboard-check', health: 'weight', track: 'analytics-graph-line-triple', lib: 'book-library-shelf-1', note: 'notes-quill', year: 'time-hourglass-triangle', month: 'calendar-grid', week: 'notes-book-1', day: 'calendar-date', more: 'notes-book', book: 'book-bookmark', course: 'learning-programming-book', hours: 'time-stopwatch', goal: 'focus-frame-target-1', money: 'saving-piggy-bank', trip: 'worldwide-web-location-pin' },
+  m: { home: 'home-1', study: 'graduation-cap', habit: 'task-list-edit', health: 'weight', track: 'graph-bar-increase', lib: 'bookmark', note: 'notepad-text', year: 'sun', month: 'calendar-mark', week: 'calendar-check', day: 'calendar-heart', more: 'multiple-stars', book: 'book-1', course: 'global-learning', hours: 'hourglass', goal: 'target-3', money: 'piggy-bank', trip: 'suitcase-rolling' } };
 // Sáu màu dùng chung. Mỗi thói quen, khóa học giữ một màu ở mọi trang.
 const HUES = ['Hồng', 'Xanh trời', 'Tím', 'Vàng', 'Xanh lá', 'Cam'], dye = n => `style="--c:var(--c${n})"`;
 const hue = h => h.data.color || 1 + [...list('habit')].sort((a, b) => a.data.order - b.data.order || (a.id < b.id ? -1 : 1)).findIndex(x => x.id === h.id) % 6;
@@ -53,6 +53,8 @@ const PICK = { 'v:book-flip-page': 'Sách mở', 'v:edit-pen-write-paper': 'Vi�
 const DRINKS = { water: ['Nước lọc', 2], matcha: ['Matcha', 5], milktea: ['Trà sữa', 6], fruittea: ['Trà trái cây', 4], soda: ['Nước ngọt', 1], alcohol: ['Có cồn', 3] };
 // Tích góp: kế hoạch là mục tiêu của một tháng có thêm save (loại) và target (số đồng), mỗi lần góp là một dòng tiến độ.
 const SAVE = { vang: ['Mua vàng', 4, 'wealth-gold-bars', /vang/], tietkiem: ['Gửi tiết kiệm', 2, 'saving-bank', /tiet kiem/], quy: ['Quỹ dự phòng', 5, 'saving-safe', /quy|du phong/], dautu: ['Đầu tư', 3, 'saving-money-seedling', /dau tu|co phieu|chung chi/], khac: ['Khoản khác', 6, 'money-coin-purse', /gop|de danh/] };
+// Chuyến đi là một dòng tiến độ ở ngày khởi hành: n là số ngày, place là nơi đến, nhiều nơi cách nhau bằng dấu phẩy.
+const TRIP = { choi: ['Đi chơi', 1, 'locker-room-suitcase-umbrella'], congtac: ['Đi công tác', 2, 'job-briefcase-document'] };
 const ENOUGH = 8;   // ly 250 ml
 const svg = k => `<svg class="ic" viewBox="0 0 ${k[0] === 'v' ? '24 24' : '48 48'}" aria-hidden="true">${ICONS[k]}</svg>`;
 const ic = n => svg(style('icon') + ':' + IC[style('icon')][n]);
@@ -70,6 +72,8 @@ const sessions = (a = '', b = '9') => list('progress').filter(r => r.data.item =
 const sumStudy = (a, b = a) => [...list('study').filter(r => within(r, a, b)).map(r => r.data.v), ...sessions(a, b).map(r => r.data.n)].reduce((n, x) => n + x, 0);
 const paid = (a = '', b = '9') => list('progress').filter(r => r.data.item === 'money' && within(r, a, b)).sort((x, y) => x.day + x.data.at < y.day + y.data.at ? 1 : -1);
 const total = l => l.reduce((n, r) => n + r.data.n, 0);
+const trips = (a = '', b = '9') => list('progress').filter(r => r.data.item === 'trip' && within(r, a, b)).sort((x, y) => x.day + x.data.at < y.day + y.data.at ? 1 : -1);
+const tripDays = r => r.data.n > 1 ? `${dm(r.day)} đến ${dm(add(r.day, r.data.n - 1))}, ${r.data.n} ngày` : dm(r.day);
 const paidFor = g => total(paid().filter(r => r.data.of === g.id));
 const href = b => (b.kind === 'course' ? '#/hoc/' : '#/thu-vien/') + b.id;
 const sumRead = (kind, a, b) => list('progress').filter(r => r.data.item.startsWith(kind) && within(r, a, b)).reduce((n, r) => n + r.data.n, 0);
@@ -82,17 +86,17 @@ const noteTitle = n => n.data.title || (n.day ? `Ngày ${dm(n.day)}/${n.day.slic
 const linkable = () => [...notes().map(n => [noteTitle(n), '#/note/' + n.id]), ...library().map(b => [b.data.title, href(b)]), ...list('goal').map(g => [g.data.title, g.data.period.length === 7 && g.data.period[5] !== 'Q' ? '#/thang/' + g.data.period : '#/nam/' + g.data.period.slice(0, 4)])];
 
 /* ---------- Khung trang ---------- */
-const TABS = { ngay: ['day', 'Ngày'], tuan: ['week', 'Tuần'], thang: ['month', 'Tháng'], nam: ['year', 'Năm'], 'muc-tieu': ['goal', 'Mục tiêu'], 'theo-doi': ['home', 'Trang chủ'], hoc: ['study', 'Học tập'], 'thoi-quen': ['habit', 'Thói quen'], 'suc-khoe': ['health', 'Sức khỏe'], 'tai-chinh': ['money', 'Tài chính'], 'thu-vien': ['lib', 'Thư viện'], note: ['note', 'Ghi chú'] };
+const TABS = { ngay: ['day', 'Ngày'], tuan: ['week', 'Tuần'], thang: ['month', 'Tháng'], nam: ['year', 'Năm'], 'muc-tieu': ['goal', 'Mục tiêu'], 'chuyen-di': ['trip', 'Chuyến đi'], 'theo-doi': ['home', 'Trang chủ'], hoc: ['study', 'Học tập'], 'thoi-quen': ['habit', 'Thói quen'], 'suc-khoe': ['health', 'Sức khỏe'], 'tai-chinh': ['money', 'Tài chính'], 'thu-vien': ['lib', 'Thư viện'], note: ['note', 'Ghi chú'] };
 let route = { v: 'theo-doi', a: '' };
 const parse = () => { const [, v, ...a] = decodeURIComponent(location.hash).split('/'); const s = a.join('/'); return { v: v === 'thu-vien' && s.startsWith('course:') ? 'hoc' : TABS[v] ? v : 'theo-doi', a: s }; };
 const day = () => /^\d{4}-\d\d-\d\d$/.test(route.a) ? route.a : today();
 const MONTHLY = ['theo-doi', 'thoi-quen', 'suc-khoe'];
 const tabTo = v => { const s = route.v === 'ngay' || route.v === 'tuan' ? day() : route.v === 'thang' || MONTHLY.includes(route.v) ? (month() === today().slice(0, 7) ? today() : month() + '-01') : today(); return `#/${v}` + ({ ngay: '/' + s, tuan: '/' + s, thang: '/' + s.slice(0, 7), nam: '/' + s.slice(0, 4), ...Object.fromEntries(MONTHLY.map(v => [v, '/' + s.slice(0, 7)])) }[v] || ''); };
 const month = () => /^\d{4}-\d\d/.test(route.a) ? route.a.slice(0, 7) : today().slice(0, 7);
-const TINT = { 'theo-doi': 4, ngay: 1, tuan: 1, thang: 1, nam: 1, hoc: 2, 'thoi-quen': 3, 'suc-khoe': 5, 'tai-chinh': 4, 'muc-tieu': 6, 'thu-vien': 2, note: 4 };
+const TINT = { 'theo-doi': 4, ngay: 1, tuan: 1, thang: 1, nam: 1, hoc: 2, 'thoi-quen': 3, 'suc-khoe': 5, 'tai-chinh': 4, 'muc-tieu': 6, 'chuyen-di': 3, 'thu-vien': 2, note: 4 };
 const tab = (v, on = route.v === v) => `<a ${dye(TINT[v])} href="${tabTo(v)}" ${on ? 'aria-current="page"' : ''}>${ic(TABS[v][0])}${TABS[v][1]}</a>`;
 // Nhật ký là cuốn sổ hai trang với bốn mức xem. Trang chủ, Học tập, Sức khỏe xếp thành thẻ, các mục khác là hai cột.
-const ZOOM = ['ngay', 'tuan', 'thang', 'nam'], BOARD = ['theo-doi', 'suc-khoe', 'tai-chinh'];
+const ZOOM = ['ngay', 'tuan', 'thang', 'nam'], BOARD = ['theo-doi', 'suc-khoe', 'tai-chinh', 'chuyen-di'];
 const zoom = () => `<nav class="zoom" aria-label="Mức xem lịch">${ZOOM.map(v => tab(v)).join('')}</nav>`;
 const lich = () => `<a ${dye(1)} href="#/ngay/${today()}" ${ZOOM.includes(route.v) ? 'aria-current="page"' : ''}>${ic('day')}Nhật ký</a>`;
 const head = (h, sub = '', go = '') => `<header><div><h1>${h}</h1>${sub && `<span class="quiet">${sub}</span>`}</div>${go}</header>`;
@@ -153,7 +157,7 @@ function drinkBox(s) {
 // Lượt đánh dấu Claude ghi cho ngày này, bỏ được bằng một chạm.
 function claudeNotes(s) {
   const l = [...list('check'), ...list('progress')].filter(r => r.source === 'claude' && r.day === s);
-  const what = r => { const d = r.data, x = get(d.item), o = get(d.of); return r.kind === 'check' ? get(d.habit)?.data.name : d.item.startsWith('drink:') ? `${d.n} ${DRINKS[d.item.slice(6)]?.[0]}` : d.item === 'hoc' ? `buổi học ${d.n} phút${o ? ', ' + (o.data.title || o.data.name) : ''}` : d.item === 'money' ? `${SAVE[d.how]?.[0]}, ${dong(d.n)}` : x && `${x.data.title}, ${d.n} ${unitOf(x)}`; };
+  const what = r => { const d = r.data, x = get(d.item), o = get(d.of); return r.kind === 'check' ? get(d.habit)?.data.name : d.item.startsWith('drink:') ? `${d.n} ${DRINKS[d.item.slice(6)]?.[0]}` : d.item === 'hoc' ? `buổi học ${d.n} phút${o ? ', ' + (o.data.title || o.data.name) : ''}` : d.item === 'trip' ? `chuyến đi ${d.place}` : d.item === 'money' ? `${SAVE[d.how]?.[0]}, ${dong(d.n)}` : x && `${x.data.title}, ${d.n} ${unitOf(x)}`; };
   return l.map(r => what(r) && `<div class="slip row"><span>Claude ghi: ${esc(what(r))}</span><button data-do="undo" data-id="${r.id}" aria-label="Hoàn tác ${esc(what(r))}">Hoàn tác</button></div>`).filter(Boolean).join('');
 }
 
@@ -345,6 +349,16 @@ ${m ? `<div><h2>${monthName(m)}</h2><p class="figure">${inMonth ? dong(inMonth) 
 <div><h2>Góp gần đây</h2>${got.slice(0, 6).map(r => `<button class="line two-line" data-do="pay" data-id="${r.id}"><small class="quiet">${dm(r.day)}, ${esc(SAVE[r.data.how][0].toLowerCase())}${r.data.qty ? ` ${vnum(r.data.qty, r.data.qty % 1 ? 1 : 0)} chỉ` : ''}</small><span>${dong(r.data.n)}</span>${r.data.note ? `<small class="quiet">${esc(r.data.note)}</small>` : ''}</button>`).join('') || empty('Ghi lần góp đầu tiên để thấy ở đây.')}</div>`,
     `${head('Kế hoạch từng tháng', y)}<div class="wide months12">${Array.from({ length: 12 }, (_, i) => { const p = `${y}-${String(i + 1).padStart(2, '0')}`, l = saves(p), w = l.reduce((n, g) => n + g.data.target, 0), n = total(paid(p, p + '-31')); return `<div class="${p === m ? 'now' : ''}" ${dye(5)}><b>${monthName(p)}</b><div class="loose">${l.map(g => `<button class="tag" ${dye(SAVE[g.data.save][1])} data-do="saving" data-id="${g.id}">${saveIcon(g.data.save)}${esc(g.data.title)}, ${dong(g.data.target)}</button>`).join('')}<button class="act" data-do="saving" data-p="${p}" aria-label="Thêm kế hoạch ${monthName(p)}">Thêm</button></div><div>${w || n ? `<span class="quiet">${n ? dong(n) : '0 đ'}${w ? ` / ${dong(w)}` : ''}</span>${w ? bar(n / w * 100) : ''}` : ''}</div></div>`; }).join('')}</div>`, 'Đang góp', 'Từng tháng');
   },
+  'chuyen-di'() {
+    const y = /^\d{4}$/.test(route.a) ? route.a : today().slice(0, 4), l = trips(y, y + '-12-31'), seen = new Map();
+    for (const t of trips()) for (const n of t.data.place.split(',').map(x => x.trim()).filter(Boolean)) { const k = fold(n), o = seen.get(k) || { n, k: 0, c: TRIP[t.data.why][1] }; o.k++; seen.set(k, o); }
+    const inYear = new Set(l.flatMap(t => t.data.place.split(',').map(x => fold(x.trim())).filter(Boolean)));
+    return spread(`${head('Chuyến đi', y, arrows('#/chuyen-di/' + (y - 1), '#/chuyen-di/' + (+y + 1), 'Năm'))}
+<div><h2>Năm ${y}</h2><dl class="sums">${[[l.length, 'chuyến'], [inYear.size, 'nơi'], [l.reduce((n, t) => n + t.data.n, 0), 'ngày']].map(([n, t]) => `<div><dd>${n}</dd><dt>${t}</dt></div>`).join('')}</dl><div class="two wrap"><button class="btn" data-do="trip">Ghi chuyến đi</button></div></div>
+<div><h2>Theo loại</h2><div class="sorts">${Object.entries(TRIP).map(([k, [t, c, i]]) => `<div class="line" ${dye(c)}>${svg('v:' + i)}<span>${t}</span><b>${l.filter(x => x.data.why === k).length} chuyến</b></div>`).join('')}</div></div>
+<div><h2>Nơi đã đến</h2>${seen.size ? `<div class="loose">${[...seen.values()].sort((a, b) => b.k - a.k || a.n.localeCompare(b.n, 'vi')).map(o => `<span class="tag" ${dye(o.c)}>${esc(o.n)}${o.k > 1 ? `, ${o.k} lần` : ''}</span>`).join('')}</div>` : empty('Các nơi Tata đã đến sẽ gom ở đây, tính mọi năm.')}</div>`,
+    `${head('Nhật trình', y)}<div class="wide sorts trips">${l.map(t => `<button class="line" ${dye(TRIP[t.data.why][1])} data-do="trip" data-id="${t.id}">${svg('v:' + TRIP[t.data.why][2])}<span>${esc(t.data.place)}<small class="quiet">${tripDays(t)}, ${TRIP[t.data.why][0].toLowerCase()}</small>${t.data.note ? `<small>${esc(t.data.note)}</small>` : ''}</span></button>`).join('') || empty(`Chưa ghi chuyến nào trong năm ${y}.`)}</div>`, 'Tổng kết', 'Nhật trình');
+  },
   hoc() {
     const c = /^course:/.test(route.a) && get(route.a);
     if (c) return spread(`${head(esc(c.data.title), esc(c.data.author || ''))}<a class="act back" href="#/hoc">‹ Học tập</a><div><div class="row"><p class="cap">${ofTotal(c)}</p>${openCourse(c)}</div>${bar(pos(c.id) / c.data.total * 100)}<p class="quiet pace">${pace(c)}</p>${states(c)}</div><div class="two wrap"><button class="btn" data-do="session" data-of="${c.id}">Ghi buổi học</button><button class="act" data-do="pos" data-id="${c.id}">Sửa số bài</button></div>${sessionList(sessions().filter(r => r.data.of === c.id).slice(0, 12), true)}${edits(c, '#/hoc')}`, jots(c), 'Tiến trình', 'Ghi chép');
@@ -396,7 +410,7 @@ function saveRow(g) {
 const goals = (p, title) => `<div><div class="row"><h2>${title}</h2><button class="act" data-do="goal" data-id="" data-p="${p}" aria-label="Thêm mục tiêu: ${title}">Thêm</button></div>${list('goal').filter(g => g.data.period === p).sort((a, b) => a.data.order - b.data.order).map(goalRow).join('')}</div>`;
 
 /* ---------- Vẽ ---------- */
-const PLUS = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 2.500v11M2.500 8h11"/></svg>', MARKS = ['hoc', 'thoi-quen', 'suc-khoe', 'tai-chinh', 'muc-tieu', 'thu-vien', 'note'];
+const PLUS = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 2.500v11M2.500 8h11"/></svg>', MARKS = ['hoc', 'thoi-quen', 'suc-khoe', 'tai-chinh', 'muc-tieu', 'chuyen-di', 'thu-vien', 'note'];
 const LINE = 'viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"', SUN = `<svg ${LINE}><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400"/></svg>`, DARK = `<svg ${LINE}><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/></svg>`;
 const dark = () => style('mode') === 'may' ? matchMedia('(prefers-color-scheme:dark)').matches : style('mode') === 'toi';
 const editors = new Map();
@@ -540,6 +554,15 @@ const DO = {
         if (!r) say(`Đã ghi ${dong(n)}`, () => remove(log));
       });
   },
+  trip({ id }) {
+    const r = get(id), d = r?.data || { place: '', why: 'choi', note: '', n: 1 }, s = r?.day || logDay();
+    dialog(r ? 'Sửa chuyến đi' : 'Ghi chuyến đi', `${field('place', 'Đi đâu', d.place, 'required maxlength="200" autocomplete="off" placeholder="Ví dụ: Huế, Đà Nẵng"')}${choice('why', 'Đi để làm gì', Object.entries(TRIP).map(([k, [t]]) => [k, t]), d.why)}<div class="pair">${field('day', 'Ngày đi', s, `type="date" max="${today()}" required`)}${field('end', 'Ngày về', add(s, d.n - 1), 'type="date" required')}</div><label class="field">Điều muốn nhớ (không bắt buộc)<textarea name="note" rows="3" maxlength="2000">${esc(d.note)}</textarea></label>${r ? `<button class="act" type="button" data-do="trash" data-id="${id}">Xóa chuyến đi</button>` : ''}`,
+      f => {
+        const place = f.place.trim(); if (!place.replace(/[,\s]/g, '')) return 'Nhập nơi đã đến.'; if (!f.day || f.day > today()) return 'Chọn ngày đi là hôm nay hoặc một ngày đã qua.'; if (!f.end || f.end < f.day) return 'Ngày về phải từ ngày đi trở đi.';
+        const log = id || 'progress:' + uid(); put(log, { item: 'trip', n: nth(f.end) - nth(f.day) + 1, place, why: f.why, note: f.note.trim(), at: d.at || new Date().toISOString() }, { day: f.day });
+        if (!r) { say(`Đã ghi chuyến ${place}`, () => remove(log)); if (route.v === 'chuyen-di' && f.day.slice(0, 4) !== (route.a || today().slice(0, 4))) location.hash = '#/chuyen-di/' + f.day.slice(0, 4); }
+      });
+  },
   arrange() {
     dialog('Sắp xếp Trang chủ', ['Hôm nay', 'Cả tháng'].map((t, i) => `<fieldset class="sort"><legend>${t}</legend>${inOrder(i).map((k, n) => `<div class="row"><label><input type="checkbox" data-block="${k}" ${layout().hide?.includes(k) ? '' : 'checked'}>${BLOCKS[i][k]}</label><button type="button" class="act" data-do="up" data-i="${i}" data-k="${k}" aria-label="Đưa ${BLOCKS[i][k]} lên" ${n ? '' : 'disabled'}>↑</button></div>`).join('')}</fieldset>`).join(''));
   },
@@ -591,6 +614,7 @@ function guess(part) {
     const n = money(m[0]), how = n && Object.keys(SAVE).find(k => SAVE[k][3].test(t)), g = how && saves(s.slice(0, 7)).find(g => g.data.save === how);
     if (how) return ['Tài chính', `${SAVE[how][0].toLowerCase()} ${dong(n)}`, () => swap('progress:' + uid(), { item: 'money', n, of: g?.id || '', how, qty: 0, note: '', at: new Date().toISOString() }, { day: s })];
   }
+  if ((m = part.normalize('NFC').match(/^đi (chơi|công tác)(?: ở| tại)? (.+)/i))) { const why = fold(m[1]) === 'choi' ? 'choi' : 'congtac', place = m[2].trim(); return ['Chuyến đi', `${TRIP[why][0].toLowerCase()} ${place}`, () => swap('progress:' + uid(), { item: 'trip', n: 1, place, why, note: '', at: new Date().toISOString() }, { day: s })]; }
   if (h) return ['Thói quen', h.data.name, () => done(h.id, s) ? () => {} : swap(checkId(h.id, s), { habit: h.id }, { day: s })];
   const k = /uong|\bly\b|\bcoc\b/.test(t) || /tra sua|matcha/.test(t) ? DRINK_WORDS.find(([, w]) => w.test(t))?.[0] : 0;
   if (k) { const n = Math.min(20, Math.max(1, Math.round(amount(t.match(/\d+/)?.[0] || '1')))); return ['Đồ uống', `${n} ${DRINKS[k][0].toLowerCase()}`, () => swap('progress:' + uid(), { item: 'drink:' + k, n }, { day: s })]; }

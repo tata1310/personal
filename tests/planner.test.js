@@ -253,6 +253,18 @@ test('tài chính: kế hoạch lặp theo tháng, ghi góp cộng vào kế ho�
   await d.sync(); assert.equal(await d.pending(), 0); assert.deepEqual(d.errors, []); await d.c.close();
 });
 
+test('chuyến đi: ghi, đếm nơi và số ngày, sửa, ghi nhanh, hoàn tác', async () => {
+  const d = await device(), p = d.p;
+  await d.login(ME, 'dung', ''); await p.waitForSelector('[data-v=theo-doi] h1'); await go(d, '#/chuyen-di/2026');
+  await p.click('.btn[data-do=trip]'); await p.fill('dialog [name=place]', 'Huế, Đà Nẵng'); await p.fill('dialog [name=day]', '2026-03-05'); await p.fill('dialog [name=end]', '2026-03-01'); await p.click('dialog [type=submit]'); assert.match(await p.textContent('.err'), /Ngày về/);
+  await p.fill('dialog [name=end]', '2026-03-08'); await p.fill('dialog [name=note]', 'Bún bò sáng sớm'); await p.click('dialog [type=submit]');
+  assert.match(await p.textContent('.sums'), /1chuyến2nơi4ngày/); assert.match(await p.textContent('.trips'), /Huế, Đà Nẵng5\/3 đến 8\/3, 4 ngày, đi chơi.*Bún bò/s);
+  await p.click('.trips .line'); await p.selectOption('dialog [name=why]', 'congtac'); await p.click('dialog [type=submit]'); assert.match(await p.textContent('.trips'), /đi công tác/);
+  await p.click('.top [data-do=quickly]'); await p.fill('#qi', 'đi chơi ở Đà Nẵng'); assert.match(await p.textContent('#qout'), /Chuyến điđi chơi Đà Nẵng/); await p.click('dialog [type=submit]');
+  assert.match(await p.textContent('#view'), /Đà Nẵng, 2 lần/); await p.click('#undo'); assert.doesNotMatch(await p.textContent('#view'), /2 lần/);
+  await d.sync(); assert.equal(await d.pending(), 0); assert.deepEqual(d.errors, []); await d.c.close();
+});
+
 test('lịch trong ngày: đặt giờ, chạm để xong, dời việc trễ rồi hoàn tác; ghi giấc ngủ; đổi nền', async () => {
   await call(own, 0, [row('habit:som', { name: 'Dậy sớm', goal: 7, icon: 'm:sun', order: 60, at: '00:00', mins: 5 })]);
   const d = await device(), p = d.p; await d.login(ME, 'dung', ''); await p.waitForSelector('.pill[data-id="habit:som"]');
@@ -291,7 +303,7 @@ test('không tràn ngang, chụp hình các trang', async () => {
   assert.deepEqual((await call(own, 0, rowsX)).rejected, []);
   for (const [n, w, h, s] of [['phone', 390, 844, 'light'], ['ipad', 1180, 820, 'light'], ['ipadp', 820, 1180, 'dark'], ['small', 360, 740, 'dark']]) {
     const d = await device({ viewport: { width: w, height: h }, colorScheme: s }); await d.p.goto(url); await d.shot(n + '-gate'); await d.login(); await d.p.waitForSelector('.led');
-    for (const v of ['ngay', 'tuan', 'thang', 'nam', 'muc-tieu', 'theo-doi', 'hoc', 'hoc/course:sql', 'thoi-quen', 'suc-khoe', 'tai-chinh', 'thu-vien', 'thu-vien/book:x1', 'note', 'note/' + (await call(own, 0, [])).rows.find(r => r.kind === 'note' && r.data.title && !r.deleted).id]) { await go(d, '#/' + v); assert.ok(await d.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n} ${v} tràn ngang`); await d.shot(`${n}-${v.replace(/\W/g, '-').slice(0, 14)}`); }
+    for (const v of ['ngay', 'tuan', 'thang', 'nam', 'muc-tieu', 'theo-doi', 'hoc', 'hoc/course:sql', 'thoi-quen', 'suc-khoe', 'tai-chinh', 'chuyen-di', 'thu-vien', 'thu-vien/book:x1', 'note', 'note/' + (await call(own, 0, [])).rows.find(r => r.kind === 'note' && r.data.title && !r.deleted).id]) { await go(d, '#/' + v); assert.ok(await d.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n} ${v} tràn ngang`); await d.shot(`${n}-${v.replace(/\W/g, '-').slice(0, 14)}`); }
     assert.deepEqual(d.errors, []); await d.c.close();
   }
 });
